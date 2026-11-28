@@ -32,6 +32,10 @@ is [`docs/architecture-design-contract.md`](docs/architecture-design-contract.md
 starting any task that touches architecture, an execution path, an evaluation design or a project
 description.
 
+Before starting Context Engineering work, also read the
+[design baseline and Architecture Change Gate](docs/design-baseline.md). Record changes covered by
+the gate as proposed ADRs and wait for explicit Owner approval before implementing them.
+
 The hierarchy is fixed:
 
 1. **Context Engineering** — core. Logical context model (`ContextBlock` / `ContextRef` /
