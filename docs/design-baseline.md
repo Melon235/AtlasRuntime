@@ -1,6 +1,6 @@
 # AtlasRuntime Context Engineering 设计基线
 
-本轮 Owner 提出了以下原则，文档已整理待审查。既有项目定位、双核心和审批权威见[架构设计合同](architecture-design-contract.md)。源代码说明各入口实际运行什么，冻结记录说明当时测到了什么。两者共同用于核对基线。
+Owner 已接受 `8b54aba538ed57571af671d8fbf6c3098efc9d92` 的六项原则和 Architecture Change Gate。既有项目定位、双核心和审批权威见[架构设计合同](architecture-design-contract.md)。该合同的六项 Context Engineering 核心能力完整保留：显式逻辑模型、任务范围选择、确定性渲染、可选变换、Context-locality Placement、Context-aware Recovery。Context Observability 作为共用基础设施单独登记。
 
 ## 原始设计与现状
 
@@ -8,10 +8,12 @@
 |---|---|---|
 | **A 原始 Context Plane** | Stage 2 `34ea504` 定义 `ContextBlock`、精确版本的 `ContextRef`、逻辑 Store，以及相互独立的 Task-scoped Selection 和 Stable Rendering。AnyCode 继续负责运行循环、调度和 checkpoint。 | 组件仍在。ApplicationService Workflow 默认走 `task_scoped` + `stable_deterministic`。普通 Coding 组合有配置入口。Main-driven 目标路径使用上游任务提示构建。 |
 | **A/B 去重与排序** | Stage 3 `ccbfa71` 首次接入 ContextPilot。`3d90bfc` 将逐请求去重与跨请求批排序分开。历史 ADR 0002 接受外部算法后端，后续设计合同保留可选的 exact-duplicate 去重。 | 当前默认 `identity`。去重仍可在支持的 Builder 路径显式选择。历史批排序适配器随 `c8c1b7e` 从当前源码移除，设计地位继续为实验。 |
+| **A Context-locality Placement** | Stage 4 在编译 Workflow 前进行受能力约束的确定性预分配，使用逻辑依赖交接作为指标。 | Workflow 库路径可选，默认 `bypass`。Main-driven 与 Coding 未接入。独立 Placement Slot 研究分支保留。 |
+| **A Context-aware Recovery** | Stage 5 以 AnyCode checkpoint 为执行事实，Atlas 校验会话身份和兼容性，再从已完成任务恢复逻辑上下文。 | Workflow 库路径提供显式恢复 API，普通 Coding 与 Main-driven 未提供同等进程崩溃后恢复。 |
 | **B 结构化交接** | Stage G1 `7bd0965` 保留结果原文，交付类数据以预览和引用传递。Stage M `5fdeaf4` 为父子任务建立 Main-driven 专用交接。项目合同保留 Structured Handoff 能力。 | Evaluation 的静态 DAG Dual Handoff 和 Main-driven Dynamic 的父子交接是两条组合路径。父级读取子任务结果和读取普通历史结果使用各自的授权检查。 |
 | **C 历史改写** | G2b-1 后加入 Rolling-2，通过归档和占位符改写旧工具结果。后来的 D6 明记默认关闭。 | 通用 Evaluation 可显式启用。Owner 授权的专项只让 C2 启用。批准范围是冻结实验，默认产品推广的历史批准为 UNKNOWN。 |
 | **D 注入前卸载** | G3-2 将大结果的归档放在 ToolResult 第一次进入模型之前。D6 记录默认关闭。 | Ingress 已实现，在 Evaluation 和 C1/C2 生效。普通产品入口未接入，正式默认启用待 Owner 决定。 |
-| **E 研究方向** | G2b-1 提及预算压力触发的单次改写候选。 | Watermark Compaction 与 Adaptive Cache-aware Compaction 以 PROPOSED 保留。代码审计未发现可执行路径。既有预算拒绝是资源治理。 |
+| **E 研究方向** | G2b-1 提及预算压力触发的单次改写候选。 | Watermark Compaction 与 Adaptive Cache-aware Compaction 以 PROPOSED 保留，本轮不开发。既有预算拒绝是资源治理。 |
 
 可核对的历史以 [Stage 2 记录](stages/02-context-runtime-notes.md)、[Stage 3 记录](stages/03-contextpilot-notes.md)、[G2b-1 报告](stage-g2b1-report.md)、[G3-2 报告](stage-g3-2-report.md)和[历史设计决策 D5/D6](design-decisions.md)为准。逐项 Owner 批准的证据和默认值见 [ADR](architecture-decisions.md) 与[机制登记表](mechanism-registry.md)。
 

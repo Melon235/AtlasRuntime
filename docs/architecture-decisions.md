@@ -119,6 +119,45 @@
 - **Limitations**　未进行在线推理收益验证，尝试恢复需要独立评审。
 - **Status**　EXPERIMENTAL，历史实现保留在 Git。Owner 产品默认批准 UNKNOWN。
 
+## ADR-CTX-10 · Context-locality Placement
+
+- **Problem**　合法分配中存在多余的依赖交接。
+- **Decision**　编译 Workflow 前进行确定性预分配。能力为硬约束，局部性只影响合法 Worker 之间的选择。
+- **Alternatives**　`bypass`、静态分配、`capability_only` 或动态调度。保留已有选项和上游调度职责。
+- **Rationale**　减少逻辑依赖交接，保留可解释的分配记录。
+- **Trade-offs**　计划状态是假设，不观察运行时成功，也不控制物理 KV 缓存。
+- **Applicable execution paths**　`AtlasRuntime.run` 的 Workflow 库路径。普通 Coding、Main-driven、通用 Evaluation 未接入。
+- **Evidence**　[Stage 4](stages/04-placement-notes.md) 的局部性对照减少逻辑 handoff refs 66.7%，[闭环路线](final-closure-roadmap.md)保留原 V1 实现并暂停 Slot 接入。
+- **Default configuration**　`placement.policy=bypass`。显式选择 `context_locality` 才执行局部性预分配。
+- **Limitations**　待执行任务状态为模拟，交接数量只衡量逻辑交接。独立 Placement Slot 分支保留。
+- **Status**　历史接受，CORE。
+
+## ADR-CTX-11 · Context-aware Recovery
+
+- **Problem**　继续 Workflow 时需要恢复已验证的依赖输出和 Context 布局。
+- **Decision**　使用 AnyCode checkpoint。Atlas 验证 Workflow、有效配置和分配身份，从已完成任务的输出恢复 ContextStore，再交给上游恢复循环。
+- **Alternatives**　从零开始、重放整个会话、另建执行器。采用现有上游 checkpoint 与 Atlas sidecar。
+- **Rationale**　执行状态和逻辑 Context 有独立的验证责任。
+- **Trade-offs**　需要保留兼容的任务定义和 checkpoint。未持久化完成的任务仍可能重新执行。
+- **Applicable execution paths**　显式调用 Workflow 库 API `AtlasRuntime.resume`。Coding 和 Main-driven 的进程崩溃恢复不在此保证范围内。
+- **Evidence**　[Stage 5](stages/05-recovery-notes.md)、[上游恢复验证](stages/05-recovery-verification-notes.md)、[重建实现](../src/atlasos/durability/context_rebuild.py)。
+- **Default configuration**　Workflow Engine 配置 AnyCode checkpoint。恢复由调用方显式发起，普通 Coding 和 Main-driven 不自动恢复。
+- **Limitations**　Workflow 恢复、受信任的操作员 reattach 和只读 Replay 是独立能力。运行中的不确定副作用依原 ledger 规则处置。
+- **Status**　历史接受，CORE。
+
+## ADR-CTX-12 · Context Observability
+
+- **Problem**　声明配置、实际挂载、Provider 用量和结果可能不同。
+- **Decision**　按入口记录解析后的 Context 证据、稳定前缀与布局指纹、请求级用量和覆盖，以及归档/引用和操作关联。
+- **Alternatives**　只记录提示大小、保留完整明文请求，或复用现有的摘要和日志。继续使用现有证据生产者。
+- **Rationale**　为两个核心提供可核对的运行证据，同时保护提示正文。
+- **Trade-offs**　不同路径的字段覆盖不同，摘要只能证明所覆盖的输入范围。
+- **Applicable execution paths**　Workflow、Coding/Evaluation 和 Main-driven 各保留本入口证据。专项显式启用 mapped request size/digest。
+- **Evidence**　[指纹](../src/atlasos/metrics/fingerprint.py)、[轨迹](../src/atlasos/trajectory/context.py)、[请求日志](../src/atlasos/metrics/requests.py)与[专项实报覆盖](evaluation-contract.md#已完成专项的只读复算)。
+- **Default configuration**　Main-driven 使用请求日志；Workflow/Builder 报告对应上下文证据；专项映射计量随实验配置开启。
+- **Limitations**　Provider 未报告的字段标为 UNKNOWN，稳定前缀摘要不提供动态共享前缀长度。
+- **Status**　独立的共用基础设施，CORE 支撑项。原六项设计能力地位不变。
+
 ## 本轮提出的后续决议
 
 **PROPOSED · 产品 Context Plane 接线对齐。** 问题与适用入口见[差异清单](design-baseline.md#design-drift-清单与最小建议)。备选方案是保持各入口默认，或只在一个具名入口复用现成 Builder。后者的收益是可验证的任务选取和稳定渲染，代价是提示字节兼容和重新验证。默认变更须提供实际挂载、授权隔离、同任务正确性和实报成本证据，等待 Owner 审查。
