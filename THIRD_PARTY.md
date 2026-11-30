@@ -24,7 +24,7 @@ Each entry states whether the dependency is a **runtime dependency**, an **optio
 - Site: <https://open-sandbox.ai>
 - Package: `opensandbox`
 - Pinned version: `>=1.2,<2` (resolved `1.2.0`)
-- License: Apache License
+- License: Apache-2.0
 - Class: optional extra (`sandbox`), default sandbox backend
 - Reused: containerised sandbox service. AtlasRuntime adds the binding state machine, ownership
   lock, reattachment check, workspace tools and validation probes around it.
@@ -55,7 +55,7 @@ Each entry states whether the dependency is a **runtime dependency**, an **optio
 
 - Documentation: <https://inspect.aisi.org.uk/>
 - Package: `inspect-ai`
-- Pinned version: `>=0.3.287` (resolved `0.3.287`)
+- Pinned version: `>=0.3.287` (resolved `0.3.292`)
 - License: MIT
 - Class: optional extra (`evaluation`), evaluation only
 - Reused: the external evaluation harness behind `experiments/evaluation/inspect_adapter.py`. It is
@@ -81,4 +81,6 @@ is not shipped.
 
 ## License of this project
 
-Not yet chosen. Do not claim a license for the AtlasRuntime code until an ADR records the decision.
+AtlasRuntime's original code is licensed under the [MIT License](LICENSE), selected by the
+repository Owner for v0.1.0. Third-party components remain subject to their own licenses and
+notices. The Python distribution uses external packages as dependencies.

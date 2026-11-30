@@ -4,9 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "atlasos"
-version = "0.1.0rc1"
+version = "0.1.0"
 description = "A context-aware and reliable agent execution runtime built on AnyCode"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 authors = [{ name = "AtlasOS contributors" }]
 dependencies = [

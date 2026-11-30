@@ -1,0 +1,87 @@
+{
+  "capture": "AtlasRuntime live FastAPI Workbench in Chromium, 1520px desktop viewport; operating-system paths masked when visible.",
+  "screenshots": [
+    {
+      "file": "01-workbench-overview.png",
+      "kind": "Deterministic Demo",
+      "source": "Workbench task submission",
+      "run_id": null,
+      "details": "Direct mode and disposable workspace selected",
+      "captured_at_utc": "2026-11-30T08:31:57+00:00"
+    },
+    {
+      "file": "02-direct-coding.png",
+      "kind": "Deterministic Demo",
+      "source": "Workbench run detail and SSE",
+      "run_id": "app-ba35265cdb63",
+      "details": "Completed Direct run with actual file write and retained SSE event pane, captured after Apply.",
+      "captured_at_utc": "2026-11-30T08:44:10+00:00"
+    },
+    {
+      "file": "03-multi-agent.png",
+      "kind": "Deterministic Demo",
+      "source": "Workbench Dynamic run detail",
+      "run_id": "app-6410b5b923c2",
+      "details": "Host admission, two workers, handoff references and integration",
+      "captured_at_utc": "2026-11-30T08:32:33+00:00"
+    },
+    {
+      "file": "04-patch-review.png",
+      "kind": "Deterministic Demo",
+      "source": "Workbench Patch Review",
+      "run_id": "app-ba35265cdb63",
+      "details": "Original REVIEW_PENDING unified diff before actual Apply",
+      "captured_at_utc": "2026-11-30T08:31:23+00:00"
+    },
+    {
+      "file": "05-apply-result.png",
+      "kind": "Deterministic Demo",
+      "source": "Workbench Apply result",
+      "run_id": "app-ba35265cdb63",
+      "details": "Original disposable worktree updated; Git HEAD and index preserved",
+      "captured_at_utc": "2026-11-30T08:31:58+00:00"
+    },
+    {
+      "file": "06-replay.png",
+      "kind": "Deterministic Demo",
+      "source": "Historical Replay timeline",
+      "run_id": "app-6410b5b923c2",
+      "details": "Original executed deterministic worker events",
+      "captured_at_utc": "2026-11-30T08:32:33+00:00"
+    },
+    {
+      "file": "07-context-resources.png",
+      "kind": "Recorded Real-model Execution",
+      "source": "Historical Replay Context & resources",
+      "run_id": "app-3d4a385eb4fc",
+      "details": "Original failed H4 run; provider usage and budget remain unchanged",
+      "captured_at_utc": "2026-11-30T08:32:34+00:00"
+    },
+    {
+      "file": "08-provider-trace.png",
+      "kind": "Recorded Real-model Execution",
+      "source": "Historical Replay Provider Requests",
+      "run_id": "app-3d4a385eb4fc",
+      "details": "12 completed provider requests from the original failed run",
+      "captured_at_utc": "2026-11-30T08:32:34+00:00"
+    }
+  ],
+  "verification": {
+    "direct": {
+      "run_id": "app-ba35265cdb63",
+      "status": "COMPLETED",
+      "patch_state": "APPLIED",
+      "git_head_and_index_unchanged": true
+    },
+    "dynamic": {
+      "run_id": "app-6410b5b923c2",
+      "status": "COMPLETED",
+      "workers": 2,
+      "patch_state": "REJECTED",
+      "git_worktree_clean": true
+    },
+    "historical_requests_completed": 12,
+    "historical_status": "FAILED",
+    "new_real_model_requests": 0
+  }
+}
