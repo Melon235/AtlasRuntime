@@ -9,6 +9,10 @@ Read these before changing code. They describe what exists today in this branch.
 | Document | Purpose |
 |---|---|
 | [`architecture-design-contract.md`](architecture-design-contract.md) | **Layer 1** — the owner-confirmed design baseline: positioning, the two cores, the Adaptive Delegation extension, claim boundaries, change control. Read before any architecture, run-path or evaluation task |
+| [`design-baseline.md`](design-baseline.md) | Owner-reviewed Context Engineering principles and Architecture Change Gate |
+| [`architecture-decisions.md`](architecture-decisions.md) | Context ADRs, historical evidence and separate proposals |
+| [`mechanism-registry.md`](mechanism-registry.md) | Actual execution paths, defaults and activation conditions |
+| [`evaluation-contract.md`](evaluation-contract.md) | Evaluation requirements and the completed 12-cell cache and correctness analysis |
 | [`project-status.md`](project-status.md) | Current baseline commit, architecture status per pillar, mechanism status, current work, closed directions |
 | [`architecture.md`](architecture.md) | Layers, normal execution path, persisted state, recovery/verification paths, mechanism switchboard |
 | [`anycode-delta.md`](anycode-delta.md) | What AnyCode 0.9.0 provides vs what AtlasRuntime adds (provenance basis for every claim) |
