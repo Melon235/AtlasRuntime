@@ -128,8 +128,6 @@ flowchart LR
 
 ## Engineering highlights
 
-**Situation.** Coding agents accumulate context, multiply coordination costs, and can cause external effects that are hard to audit. **Task.** Build a structured, governed delivery runtime on an existing agent framework. **Action.** Implement explicit context selection and rendering, on-demand tools and artifact handoff, host-controlled delegation, scoped sandbox execution, shared budgets, and Patch Review. **Result.** Deliver an inspectable runtime with a reproducible demo and separately measured engineering trade-offs.
-
 | Evidence | Observed result and scope |
 |---|---|
 | Stable rendering | Identical layout under inverted completion order; identical fingerprints with identical content. [Stage 2](docs/stages/02-context-runtime-notes.md) |
@@ -167,6 +165,6 @@ Choose `main_direct` and the clean demo workspace, enable review, and open Histo
 
 ## Release and license
 
-[Release v0.1.0](https://github.com/Melon235/AtlasRuntime/releases/tag/v0.1.0) · [Changelog](CHANGELOG.md) · [Architecture contract](docs/architecture-design-contract.md) · [Portfolio](docs/portfolio.md)
+[Release v0.1.0](https://github.com/Melon235/AtlasRuntime/releases/tag/v0.1.0) · [Changelog](CHANGELOG.md) · [Architecture contract](docs/architecture-design-contract.md) · [Documentation](docs/README.md)
 
 AtlasRuntime's original code is available under the [MIT License](LICENSE). Dependency attribution and license terms are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
