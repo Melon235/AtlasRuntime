@@ -2,6 +2,9 @@
 
 **A context-aware and reliable agent execution runtime built on AnyCode.**
 
+**v0.1.0 release candidate 1** · Python package version `0.1.0rc1`.
+See the [changelog](CHANGELOG.md) for the release scope and Owner decisions.
+
 AtlasRuntime runs AI coding agents inside a controlled sandbox and gives the run the things an agent
 runtime needs before anyone trusts it with a real repository: an explicit context plane, a progressive
 tool surface, scoped workers, an authorization gate, a durable action ledger, sandbox binding,
@@ -18,7 +21,8 @@ durable suspension and approval, and an audit trail that survives a crash.
   [`docs/runtime-entrypoints.md`](docs/runtime-entrypoints.md) §4.
 
 Start here: [`docs/architecture-design-contract.md`](docs/architecture-design-contract.md) (the
-owner-confirmed design baseline) · [`docs/README.md`](docs/README.md) (document index) ·
+owner-confirmed design contract) · [design baseline and change gate](docs/design-baseline.md) ·
+[`docs/README.md`](docs/README.md) (document index) ·
 [`docs/project-status.md`](docs/project-status.md) (current baseline) ·
 [`AGENTS.md`](AGENTS.md) (development contract) ·
 [`docs/final-roadmap.md`](docs/final-roadmap.md) (what comes next).
@@ -73,6 +77,11 @@ handoff by 50 % / 66.7 % / 80 % at chain length 2 / 3 / 5 (S6 Table C).
 *Limitation.* A shorter prompt is not a cheaper prompt: warm cache-miss reduction was 11.1 % at
 large scale but **negative** at small and medium scale, so the cache benefit is workload-dependent
 and is not claimed. Dedup is off by default.
+
+Workflow uses the explicit task-scoped builder and stable renderer. Ordinary Coding keeps its
+existing opt-in configuration, while Main-driven Workbench uses the upstream task-prompt builder.
+Workflow context-locality placement is opt-in. Its checkpoint recovery is available through the
+explicit Workflow API. See the [execution-path matrix](docs/mechanism-registry.md).
 
 ### 2.2 Tool Engineering
 
@@ -280,8 +289,8 @@ Five kinds of evidence, deliberately separated:
 | Historical microbenchmark | fixed tool catalog / context-scaling measurements, not end-to-end tasks | `experiments/results/` (M1, S6) |
 | Deterministic mechanism test | no model: control plane, ledger, suspension, sandbox, oracle isolation | `tests/`, `experiments/results/` |
 | Live model evaluation | real DeepSeek runs with an independent oracle | `docs/evaluation-summary.md` |
-| Current candidate regression | offline suite on this branch: 951 passed, 6 skipped; ruff, format and pyright clean; 30 benchmark tasks load | `docs/final-4-context-restoration-report.md` §G |
-| Final holdout evaluation | **pending** — not designed, not run | `docs/final-roadmap.md` |
+| Historical Final-4 regression | Offline snapshot at the recorded Final-4 baseline | `docs/final-4-context-restoration-report.md` §G |
+| Final Context ablation | 12 measured cells, 382 completed requests and 4 successful deliveries. The combined treatment reduced actual input and increased absolute cache misses. | [Evaluation contract and cache data](docs/evaluation-contract.md) |
 
 Selected historical results, each with its own conditions (never add these up — see
 [`docs/evaluation-summary.md`](docs/evaluation-summary.md) §8):
@@ -306,11 +315,13 @@ or that cache-aware context reduces cost. Each was tested and not supported.
 - **Single worker by default.** Four independent comparisons put static decomposition below a single
   worker on success, at 1.4–4.1× cost. The router is kept because the question is still open, not
   because it is already answered.
-- **The router is evaluation-only until it proves itself.** It can reject a bad decomposition, not
-  improve one; admitting it into the product path without evidence would be a default nobody asked
-  for.
+- **Direct and Dynamic are explicit paths.** The Main-driven Dynamic route evaluates proposed
+  decompositions. Prior evaluation results scope the evidence for the separate Stage R0 router.
 - **Most context mechanisms are optional.** Stable rendering is on where the context plane is used;
   dedup and context-locality placement stay behind config because their benefit is workload-specific.
+- **Append-only is the product baseline.** Ingress Offloading and Rolling-2 remain disabled by
+  default. ContextPilot batch reorder exists in Git history. The mechanism registry records where
+  each capability is wired.
 - **The oracle runs in its own sandbox.** Host grading made failures ambiguous and let benchmark code
   touch host paths.
 - **Verification never blocks.** A detector with 0 false positives and weak recall is a report, not a
