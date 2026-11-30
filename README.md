@@ -128,8 +128,6 @@ flowchart LR
 
 ## 工程成果
 
-**Situation。** Coding Agent 持续积累上下文，协作和外部操作增加审计难度。**Task。** 在现有框架上构建结构化、受控的交付运行时。**Action。** 实现任务级上下文选择、确定性渲染、按需工具、结构化交接、Host 委派、受限沙箱、共享预算和补丁审查。**Result。** 交付可运行、可回放、可复现的产品，并独立记录工程取舍。
-
 | 证据 | 观察结果与边界 |
 |---|---|
 | 确定性渲染 | 反转完成顺序后布局一致，同一内容生成同一指纹。[Stage 2](docs/stages/02-context-runtime-notes.md) |
@@ -167,6 +165,6 @@ py -3.12 -m venv .venv
 
 ## 发布与许可证
 
-[Release v0.1.0](https://github.com/Melon235/AtlasRuntime/releases/tag/v0.1.0) · [变更记录](CHANGELOG.md) · [架构合同](docs/architecture-design-contract.md) · [求职展示](docs/portfolio.zh-CN.md)
+[Release v0.1.0](https://github.com/Melon235/AtlasRuntime/releases/tag/v0.1.0) · [变更记录](CHANGELOG.md) · [架构合同](docs/architecture-design-contract.md) · [项目文档](docs/README.md)
 
 AtlasRuntime 原创代码使用 [MIT License](LICENSE)。依赖归属与条款见[第三方声明](THIRD_PARTY.md)。
