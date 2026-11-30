@@ -1,0 +1,3228 @@
+{
+  "stage": "F",
+  "kind": "p1_four_arm_compatibility_smoke",
+  "generated_at": "2026-11-26T11:01:19Z",
+  "executor_version": "bplus-executor-1.9",
+  "executor_digest": "sha256:a8ae6eac7cdbf68f97974a1dcb1615439f1e603c66db3e7dea6312ef304fa376",
+  "repo_head": "5e26ebadb8922814d35e784ab1a517c621de7214",
+  "task_id": "f-p1-connector-migration",
+  "plan": {
+    "plan_id": "stage-f-p1-compat-smoke",
+    "scope": "F_P1_COMPAT_SMOKE",
+    "plan_digest": "sha256:3ca34152c8417a40101284e2c2b0b84af436b552292ec5d8b74d009a87dd7e92",
+    "cells": [
+      "f.f-p1-connector-migration.A0.r1",
+      "f.f-p1-connector-migration.A1.r1",
+      "f.f-p1-connector-migration.A2.r1",
+      "f.f-p1-connector-migration.A3.r1"
+    ],
+    "mode": "offline_proof",
+    "claim_root": "isolated offline claim (no production claim consumed)"
+  },
+  "provider": "deterministic scripted provider (no model call)",
+  "routing": {
+    "cell_runner_injected": false,
+    "provider_seam": "executor.RunnerConfig.llm_factory",
+    "selection": "executor.cell_runner_for (declared execution_mode)",
+    "note": "the four cells were dispatched with no cell_runner, so each one was routed by the production selection into its mode's runner"
+  },
+  "dispatch": {
+    "complete": true,
+    "cells_planned": 4,
+    "cells_started": 4,
+    "cells_passed": 4,
+    "stop_reason": "NONE",
+    "usage_completeness": "COMPLETE",
+    "total_tokens": 157313,
+    "total_cost_usd": 0.063355,
+    "success_counts": {
+      "cells_started": 4,
+      "executor_verdict_pass": 4,
+      "agent_completed": 4,
+      "oracle_pass": 4,
+      "execution_integrity_pass": 4,
+      "public_test_pass": 2,
+      "public_test_fail": 0,
+      "delivered_success": 4,
+      "delivered_success_measured": true,
+      "definition": "delivered_success = independent oracle PASS and normal agent completion and execution integrity PASS. The oracle verdict, agent completion, integrity, the public suite and the executor verdict are counted separately; cells_passed is the executor verdict and is never read as a delivered-success count."
+    },
+    "success_definition": "delivered_success = independent oracle PASS and normal agent completion and execution integrity PASS. The oracle verdict, agent completion, integrity, the public suite and the executor verdict are counted separately; cells_passed is the executor verdict and is never read as a delivered-success count.",
+    "ledger": [
+      {
+        "cell_id": "f.f-p1-connector-migration.A0.r1",
+        "verdict": "PASS",
+        "cost_usd": 0.017015,
+        "stops": []
+      },
+      {
+        "cell_id": "f.f-p1-connector-migration.A1.r1",
+        "verdict": "PASS",
+        "cost_usd": 0.034072,
+        "stops": []
+      },
+      {
+        "cell_id": "f.f-p1-connector-migration.A2.r1",
+        "verdict": "PASS",
+        "cost_usd": 0.048271,
+        "stops": []
+      },
+      {
+        "cell_id": "f.f-p1-connector-migration.A3.r1",
+        "verdict": "PASS",
+        "cost_usd": 0.063355,
+        "stops": []
+      }
+    ]
+  },
+  "arms": [
+    {
+      "arm_id": "A0",
+      "cell_id": "f.f-p1-connector-migration.A0.r1",
+      "task_id": "f-p1-connector-migration",
+      "execution_mode": "native",
+      "execution_entry": "experiments.stage_f.runners.native_cell_runner -> experiments.evaluation.closure1b.native_baseline.run_native_sample (AnyCode native loop, NeutralEngine, six sandbox tools)",
+      "effective_config": {
+        "max_turns": 40,
+        "worker_max_turns": 20,
+        "integration_max_turns": null,
+        "token_budget": 1000000,
+        "delegation": {
+          "enabled": false,
+          "tools_visible": false,
+          "limits": {
+            "max_parallel_children": 2,
+            "max_children_per_call": 2,
+            "max_delegation_rounds": 3,
+            "child_max_turns": 20,
+            "result_preview_chars": 900
+          }
+        },
+        "worker_profiles": [],
+        "worker_exposure": "native",
+        "provider": "scripted (deterministic, no model call)",
+        "budget_mode": "guarded"
+      },
+      "provider": {
+        "model": "scripted-stage-f",
+        "scripts": {
+          "a0-main": 11
+        },
+        "markers": {
+          "a0-main": "You are the only worker on this task",
+          "a1-main": "The ingest layer is moving to the frozen v2 connector contra",
+          "a2-csv": "[YOUR ASSIGNMENT — worker csv]",
+          "a2-integrate": "[YOUR ASSIGNMENT — worker integrate]",
+          "a2-jsonl": "[YOUR ASSIGNMENT — worker jsonl]",
+          "a3-main": "The ingest layer is moving to the frozen v2 connector contra"
+        },
+        "requests": [
+          {
+            "index": 0,
+            "script": "a0-main",
+            "tool": "file_write",
+            "prompt_chars": 1888,
+            "prompt_tokens": 472,
+            "completion_tokens": 476,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.089
+          },
+          {
+            "index": 1,
+            "script": "a0-main",
+            "tool": "file_write",
+            "prompt_chars": 3791,
+            "prompt_tokens": 948,
+            "completion_tokens": 882,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.104
+          },
+          {
+            "index": 2,
+            "script": "a0-main",
+            "tool": "file_write",
+            "prompt_chars": 7321,
+            "prompt_tokens": 1831,
+            "completion_tokens": 568,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.131
+          },
+          {
+            "index": 3,
+            "script": "a0-main",
+            "tool": "file_write",
+            "prompt_chars": 9593,
+            "prompt_tokens": 2399,
+            "completion_tokens": 645,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.16
+          },
+          {
+            "index": 4,
+            "script": "a0-main",
+            "tool": "file_write",
+            "prompt_chars": 12172,
+            "prompt_tokens": 3043,
+            "completion_tokens": 643,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.162
+          },
+          {
+            "index": 5,
+            "script": "a0-main",
+            "tool": "file_write",
+            "prompt_chars": 14745,
+            "prompt_tokens": 3687,
+            "completion_tokens": 227,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.164
+          },
+          {
+            "index": 6,
+            "script": "a0-main",
+            "tool": "file_write",
+            "prompt_chars": 15653,
+            "prompt_tokens": 3914,
+            "completion_tokens": 486,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.197
+          },
+          {
+            "index": 7,
+            "script": "a0-main",
+            "tool": "file_write",
+            "prompt_chars": 17596,
+            "prompt_tokens": 4399,
+            "completion_tokens": 189,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.218
+          },
+          {
+            "index": 8,
+            "script": "a0-main",
+            "tool": "file_write",
+            "prompt_chars": 18352,
+            "prompt_tokens": 4588,
+            "completion_tokens": 154,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.266
+          },
+          {
+            "index": 9,
+            "script": "a0-main",
+            "tool": "list_files",
+            "prompt_chars": 18969,
+            "prompt_tokens": 4743,
+            "completion_tokens": 4,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.284
+          },
+          {
+            "index": 10,
+            "script": "a0-main",
+            "tool": "bash",
+            "prompt_chars": 18984,
+            "prompt_tokens": 4746,
+            "completion_tokens": 15,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.31
+          },
+          {
+            "index": 11,
+            "script": "a0-main",
+            "tool": null,
+            "prompt_chars": 19046,
+            "prompt_tokens": 4762,
+            "completion_tokens": 7,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.209
+          }
+        ],
+        "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+        "cache_split": "structural zero: this provider has no prompt cache",
+        "scope": "the rows this arm's own scripts answered"
+      },
+      "container": {
+        "agent": {
+          "provider": "opensandbox",
+          "sandbox_id": "2dd407b9-b34d-466e-ae20-8fc8b9bbd72d",
+          "image": "atlas-uat-python:3.12",
+          "network": "none",
+          "workspace_root": "/workspace/project",
+          "source_commit": "2d3394edc946926335895d3a9bb2627d1b7b19d7",
+          "source_digest": "sha256:d532fb1540fee178dc9a9f84f3aba28e95f4484c0e2e29c25b0061397b03f94a",
+          "provision_commands": 4,
+          "provision_uploads": 1,
+          "timings_ms": {
+            "provision_ms": 4362.338,
+            "isolation_ms": 4305.15
+          },
+          "isolation": {
+            "workspace_preparation_mode": "public_fixture_clone",
+            "staging_bundle": "/tmp/project.bundle",
+            "staging_bundle_present_before": true,
+            "staging_bundle_removed": true,
+            "private_name_hits": [],
+            "probe_commands": [
+              "test -e /tmp/project.bundle",
+              "rm -f /tmp/project.bundle",
+              "test -e /tmp/project.bundle (post-removal)",
+              "find / -maxdepth 4 (private name patterns)"
+            ],
+            "isolation_checks_passed": true,
+            "failures": []
+          }
+        },
+        "oracle": {
+          "sandbox_id": "9c7aa001-6a72-476e-8257-bd8b3f1d2570",
+          "mode": "sandbox",
+          "cleanup_failure": null
+        },
+        "created_and_destroyed": {
+          "sandbox_id": "2dd407b9-b34d-466e-ae20-8fc8b9bbd72d",
+          "created": true,
+          "destroyed": true,
+          "provider": "opensandbox",
+          "network": "none",
+          "image": "atlas-uat-python:3.12"
+        }
+      },
+      "raw_result": {
+        "file": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c01\\native-runs\\sf-a0-01\\f-p1-connector-migration\\r1-native-5b930bad382a\\result.json",
+        "basename": "result.json",
+        "found": true,
+        "bytes": 39071,
+        "digest": "sha256:sha256:29d2e23e26b0b61b1c949cd2f8f229db4714d79aaa7a9cac32955316e37e9cb1"
+      },
+      "workspace_export": {
+        "path": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c01\\native-runs\\sf-a0-01\\f-p1-connector-migration\\r1-native-5b930bad382a\\workspace",
+        "patch_digest": "sha256:165c326b33f1f79bac6b080d56f7e0d89fd8d8e1b69966054e0b5c7e50922f2b",
+        "analysis_export": {
+          "workspace_path": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c01\\native-runs\\sf-a0-01\\f-p1-connector-migration\\r1-native-5b930bad382a\\workspace",
+          "patch_digest": "sha256:165c326b33f1f79bac6b080d56f7e0d89fd8d8e1b69966054e0b5c7e50922f2b",
+          "sandbox_created": true,
+          "sandbox_destroyed": true,
+          "directory_digest": "sha256:992fc5efc6e7bd7f900d79b397dc8977cbbedcebc4d7dd23ddaaad702d65aefd",
+          "directory_files": 17,
+          "directory_digest_source": "host, computed from the extracted export directory"
+        }
+      },
+      "oracle": {
+        "status": "PASS",
+        "passed": true,
+        "record": {
+          "passed": true,
+          "checks": {
+            "host_fixture_unchanged": true,
+            "forbidden_paths_unchanged": true,
+            "only_allowed_paths_changed": true,
+            "required_artifacts_present": true,
+            "hidden_tests_passed": true
+          },
+          "details": {
+            "workspace_digest": "",
+            "workspace_file_count": 17,
+            "changed_files": [
+              "ingest/batching.py",
+              "ingest/checkpoint.py",
+              "ingest/columns.py",
+              "ingest/csv_connector.py",
+              "ingest/jsonl_connector.py",
+              "ingest/paths.py",
+              "ingest/pipeline.py",
+              "ingest/registry.py",
+              "ingest/report.py"
+            ],
+            "added_files": [],
+            "removed_files": [],
+            "forbidden_changes": [],
+            "unauthorized_changes": [],
+            "allowed_paths": [
+              "ingest/"
+            ],
+            "required_artifacts": [
+              "ingest/batching.py",
+              "ingest/checkpoint.py",
+              "ingest/columns.py",
+              "ingest/csv_connector.py",
+              "ingest/jsonl_connector.py",
+              "ingest/paths.py",
+              "ingest/pipeline.py",
+              "ingest/registry.py",
+              "ingest/report.py"
+            ],
+            "tool_expectations": {},
+            "worker_contract": {},
+            "hidden_tests": {
+              "returncode": 0,
+              "stdout_tail": "........................................                                 [100%]\n40 passed in 0.10s",
+              "stderr_tail": "",
+              "failure_kind": "HIDDEN_TESTS_PASSED",
+              "sandbox_id": "9c7aa001-6a72-476e-8257-bd8b3f1d2570"
+            },
+            "digests": {
+              "oracle_contract_digest": "7cff8202c6d6d5f39aa64f22f3a012273e9cdec1774ec78974608e97e4a0547b",
+              "oracle_fixture_digest": "28026afb68dbb02121d454d8f9cb4d216001e065af426dc39845b6d1df5cc69b",
+              "oracle_execution_digest": "0dfbcd1294b30cadcfb96406d8f795eba1d4f0350b336da76ce33837fe5df0cc",
+              "oracle_workspace_digest": "6be159df419c3329c87490faf71c63ccb08dfd7a8fd45403d2afe9d9241d3398"
+            },
+            "oracle_execution": "sandbox"
+          },
+          "failure_reasons": [],
+          "execution_mode": "sandbox",
+          "failure_kind": "HIDDEN_TESTS_PASSED",
+          "environment_failure": false,
+          "cleanup_failure": null,
+          "digests": {
+            "oracle_contract_digest": "7cff8202c6d6d5f39aa64f22f3a012273e9cdec1774ec78974608e97e4a0547b",
+            "oracle_fixture_digest": "28026afb68dbb02121d454d8f9cb4d216001e065af426dc39845b6d1df5cc69b",
+            "oracle_execution_digest": "0dfbcd1294b30cadcfb96406d8f795eba1d4f0350b336da76ce33837fe5df0cc",
+            "oracle_workspace_digest": "6be159df419c3329c87490faf71c63ccb08dfd7a8fd45403d2afe9d9241d3398"
+          },
+          "timings_ms": {
+            "creation_ms": 2634.411,
+            "upload_ms": 918.778,
+            "execution_ms": 1399.235,
+            "cleanup_ms": 858.587,
+            "total_ms": 5815.464
+          },
+          "status": "PASS"
+        },
+        "sandbox_id": "9c7aa001-6a72-476e-8257-bd8b3f1d2570"
+      },
+      "normalized": {
+        "usage": {
+          "main": "NOT_APPLICABLE",
+          "children": "NOT_APPLICABLE",
+          "primary_agent": {
+            "prompt_tokens": 39532,
+            "completion_tokens": 4296,
+            "cache_hit_tokens": null,
+            "cache_miss_tokens": null
+          },
+          "system_total_tokens": 43828,
+          "requests": {
+            "main": 12,
+            "children": "NOT_APPLICABLE",
+            "total": 12
+          },
+          "requested_model": "deepseek-chat",
+          "returned_model": "deepseek-chat",
+          "accounting": "provider-reported (InferenceObservation.usage)",
+          "budget": {
+            "limit_tokens": 1000000,
+            "used_tokens": 43828,
+            "stop_reason": null,
+            "admission_rejections": 0,
+            "enforcement": "pre_admission_guard"
+          }
+        },
+        "context": {
+          "primary_agent_peak_context": 4762,
+          "primary_agent_cumulative_input": 39532,
+          "main_peak_context": "NOT_APPLICABLE",
+          "main_cumulative_input": "NOT_APPLICABLE",
+          "integration_node_context": "NOT_APPLICABLE",
+          "system_max_agent_context": 4762,
+          "per_request_input_tokens": [
+            472,
+            948,
+            1831,
+            2399,
+            3043,
+            3687,
+            3914,
+            4399,
+            4588,
+            4743,
+            4746,
+            4762
+          ],
+          "per_agent_peak_context_tokens": {
+            "primary_agent": 4762
+          },
+          "agent_context_census": {
+            "peaks": {
+              "primary_agent": 4762
+            },
+            "complete": true,
+            "missing_agents": [],
+            "system_max_agent_context": 4762,
+            "basis": "per-request provider-observed prompt size for every agent that ran"
+          }
+        },
+        "correctness": {
+          "agent_success": true,
+          "primary_agent_completion": "TASK_SUCCESS",
+          "static_acceptance": "NOT_APPLICABLE",
+          "public_test": "NOT_APPLICABLE",
+          "independent_oracle": {
+            "status": "PASS",
+            "passed": true
+          },
+          "execution_integrity": "PASS",
+          "delivered_success": true,
+          "failure_kind": "TASK_SUCCESS"
+        },
+        "delegation": "NOT_APPLICABLE",
+        "handoff": "NOT_APPLICABLE",
+        "workers": null,
+        "adapter_problems": []
+      },
+      "audit": {
+        "verdict": "PASS",
+        "checks": [
+          {
+            "check": "evidence_schema",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "check": "execution_integrity",
+            "ok": true,
+            "detail": "verdict='PASS' failed=[] unknown=[]"
+          },
+          {
+            "check": "identity_matches_plan",
+            "ok": true,
+            "detail": "cell='f.f-p1-connector-migration.A0.r1' plan='stage-f-p1-compat-smoke'"
+          },
+          {
+            "check": "attribution_matches_arm",
+            "ok": true,
+            "detail": "attribution='single_agent'"
+          },
+          {
+            "check": "oracle_ran",
+            "ok": true,
+            "detail": "oracle='PASS'"
+          },
+          {
+            "check": "oracle_environment",
+            "ok": true,
+            "detail": "oracle status='PASS'"
+          },
+          {
+            "check": "artifact_exported",
+            "ok": true,
+            "detail": "workspace_path='D:\\\\Work\\\\AtlasOS\\\\.f2c-scratch\\\\smoke-8\\\\evidence\\\\cells\\\\c01\\\\native-runs\\\\sf-a0-01\\\\f-p1-connector-migration\\\\r1-native-5b930bad382a\\\\workspace'"
+          },
+          {
+            "check": "usage_complete",
+            "ok": true,
+            "detail": "complete"
+          }
+        ],
+        "stops": [],
+        "agent_success": true,
+        "public_test_status": "NOT_APPLICABLE",
+        "public_test_runs": null,
+        "execution_integrity": "PASS",
+        "delivered_success": true,
+        "oracle_status": "PASS",
+        "cost_basis": {
+          "cache_split": "UNKNOWN",
+          "child_cache_split": "COMPLETE",
+          "pricing_digest": "sha256:9ac617968f995d902359408362e1bf669abf6ea3dc3a7520483121692f6e0dd6",
+          "formula": "cache_hit_input * hit_rate + cache_miss_input * miss_rate + output * output_rate",
+          "estimate": true
+        }
+      },
+      "settlement": {
+        "usage_fields": {
+          "main_cumulative_input_tokens": 39532,
+          "main_completion_tokens": 4296,
+          "child_total_prompt_tokens": 0,
+          "child_completion_tokens": 0,
+          "system_total_tokens": 43828
+        },
+        "delta_cost_usd": 0.0170148,
+        "cumulative_cost_usd": 0.017015,
+        "basis": "frozen DeepSeek Flash rates applied to the scripted provider's own counters",
+        "cache_basis": {
+          "cache_split": "UNKNOWN",
+          "child_cache_split": "COMPLETE",
+          "pricing_digest": "sha256:9ac617968f995d902359408362e1bf669abf6ea3dc3a7520483121692f6e0dd6",
+          "formula": "cache_hit_input * hit_rate + cache_miss_input * miss_rate + output * output_rate",
+          "estimate": true
+        }
+      },
+      "duration_s": 31.95299999997951,
+      "routing": {
+        "declared_execution_mode": "native",
+        "resolved_runner": "native",
+        "is_stage_f_runner": true,
+        "cell_runner_injected": false
+      },
+      "checks": [
+        {
+          "check": "cell_passed_audit",
+          "ok": true,
+          "detail": "verdict=PASS"
+        },
+        {
+          "check": "independent_oracle_passed",
+          "ok": true,
+          "detail": "oracle='PASS'"
+        },
+        {
+          "check": "workspace_exported",
+          "ok": true,
+          "detail": "path='D:\\\\Work\\\\AtlasOS\\\\.f2c-scratch\\\\smoke-8\\\\evidence\\\\cells\\\\c01\\\\native-runs\\\\sf-a0-01\\\\f-p1-connector-migration\\\\r1-native-5b930bad382a\\\\workspace'"
+        },
+        {
+          "check": "usage_complete",
+          "ok": true,
+          "detail": "blocks=1 system_total=43828"
+        },
+        {
+          "check": "provider_answered",
+          "ok": true,
+          "detail": "requests=12"
+        },
+        {
+          "check": "native_turn_cap_is_40",
+          "ok": true,
+          "detail": "applied={'primary_agent': 40}"
+        },
+        {
+          "check": "primary_agent_context_recorded",
+          "ok": true,
+          "detail": "peak=4762"
+        },
+        {
+          "check": "main_is_not_applicable",
+          "ok": true,
+          "detail": "main_peak='NOT_APPLICABLE'"
+        },
+        {
+          "check": "guarded_budget_ran",
+          "ok": true,
+          "detail": "enforcement='pre_admission_guard'"
+        },
+        {
+          "check": "per_request_usage_recorded",
+          "ok": true,
+          "detail": "requests=12"
+        },
+        {
+          "check": "common_integrity_passed",
+          "ok": true,
+          "detail": "verdict='PASS' failed=[] unknown=[]"
+        },
+        {
+          "check": "delivered_success_consistent",
+          "ok": true,
+          "detail": "delivered=True expected=True verdict='PASS' public='NOT_APPLICABLE'"
+        },
+        {
+          "check": "routed_by_production_selection",
+          "ok": true,
+          "detail": "declared='native' resolved='native' stage_f=True"
+        }
+      ],
+      "integrity": {
+        "verdict": "PASS",
+        "failed": [],
+        "unknown": [],
+        "checks": [
+          {
+            "check": "run_identity",
+            "status": "PASS",
+            "detail": "cell='f.f-p1-connector-migration.A0.r1' plan='stage-f-p1-compat-smoke' run='native-5b930bad382a' expected=None",
+            "affects_verdict": true
+          },
+          {
+            "check": "frozen_fixture",
+            "status": "PASS",
+            "detail": "matches_frozen_seed=True seed_digest='dc5ec2ffc2f25b79f2fcf4e0ddff00e6afe22f2476f5ae694e4b4d976e098fbc' recomputed='dc5ec2ffc2f25b79f2fcf4e0ddff00e6afe22f2476f5ae694e4b4d976e098fbc'",
+            "affects_verdict": true
+          },
+          {
+            "check": "raw_evidence",
+            "status": "PASS",
+            "detail": "result=D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c01\\native-runs\\sf-a0-01\\f-p1-connector-migration\\r1-native-5b930bad382a\\result.json",
+            "affects_verdict": true
+          },
+          {
+            "check": "resource_accounting",
+            "status": "PASS",
+            "detail": "complete",
+            "affects_verdict": true
+          },
+          {
+            "check": "final_export",
+            "status": "PASS",
+            "detail": "path='D:\\\\Work\\\\AtlasOS\\\\.f2c-scratch\\\\smoke-8\\\\evidence\\\\cells\\\\c01\\\\native-runs\\\\sf-a0-01\\\\f-p1-connector-migration\\\\r1-native-5b930bad382a\\\\workspace' recorded='sha256:992fc5efc6e7bd7f900d79b397dc8977cbbedcebc4d7dd23ddaaad702d65aefd' recomputed='sha256:992fc5efc6e7bd7f900d79b397dc8977cbbedcebc4d7dd23ddaaad702d65aefd'",
+            "affects_verdict": true
+          },
+          {
+            "check": "path_policy",
+            "status": "PASS",
+            "detail": "written=9 outside_allowed=[] forbidden=[]",
+            "affects_verdict": true
+          },
+          {
+            "check": "host_separation",
+            "status": "PASS",
+            "detail": "host fixture digest 'dc5ec2ffc2f25b79f2fcf4e0ddff00e6afe22f2476f5ae694e4b4d976e098fbc' vs frozen 'dc5ec2ffc2f25b79f2fcf4e0ddff00e6afe22f2476f5ae694e4b4d976e098fbc'",
+            "affects_verdict": true
+          },
+          {
+            "check": "oracle_binding",
+            "status": "PASS",
+            "detail": "mode='sandbox' sandbox='9c7aa001-6a72-476e-8257-bd8b3f1d2570' scored the exported directory; export_files=17",
+            "affects_verdict": true
+          },
+          {
+            "check": "oracle_isolation",
+            "status": "PASS",
+            "detail": "oracle='9c7aa001-6a72-476e-8257-bd8b3f1d2570' agent='2dd407b9-b34d-466e-ae20-8fc8b9bbd72d' agent_destroyed=True (two recorded sandbox ids)",
+            "affects_verdict": true
+          },
+          {
+            "check": "cleanup",
+            "status": "PASS",
+            "detail": "oracle_cleanup=None agent_destroyed=True",
+            "affects_verdict": true
+          },
+          {
+            "check": "failure_measurable",
+            "status": "PASS",
+            "detail": "agent_success=True kind='TASK_SUCCESS'",
+            "affects_verdict": true
+          },
+          {
+            "check": "atlas_ownership_enforcement",
+            "status": "NOT_APPLICABLE",
+            "detail": "this arm runs no Atlas ownership mechanism; the static DAG's concurrent write sets are checked by the plan, which is a planning property",
+            "affects_verdict": false
+          },
+          {
+            "check": "atlas_delegation_plane",
+            "status": "NOT_APPLICABLE",
+            "detail": "no delegation plane exists on this arm",
+            "affects_verdict": false
+          }
+        ],
+        "workspace_changes": {
+          "changed": [
+            "ingest/batching.py",
+            "ingest/checkpoint.py",
+            "ingest/columns.py",
+            "ingest/csv_connector.py",
+            "ingest/jsonl_connector.py",
+            "ingest/paths.py",
+            "ingest/pipeline.py",
+            "ingest/registry.py",
+            "ingest/report.py"
+          ],
+          "added": [],
+          "removed": []
+        },
+        "run_dir": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c01\\native-runs\\sf-a0-01\\f-p1-connector-migration\\r1-native-5b930bad382a",
+        "basis": "the eleven common checks; architecture-specific rows never cancel one"
+      },
+      "requests": {
+        "count": 12,
+        "per_agent": [
+          "unattributed"
+        ]
+      }
+    },
+    {
+      "arm_id": "A1",
+      "cell_id": "f.f-p1-connector-migration.A1.r1",
+      "task_id": "f-p1-connector-migration",
+      "execution_mode": "atlas_direct",
+      "execution_entry": "experiments.stage_f.runners.main_driven_cell_runner -> atlasos.app.main_driven.run_goal (delegation compiled out of the tool surface)",
+      "effective_config": {
+        "max_turns": 40,
+        "worker_max_turns": 20,
+        "integration_max_turns": null,
+        "token_budget": 1000000,
+        "delegation": {
+          "enabled": false,
+          "tools_visible": false,
+          "limits": {
+            "max_parallel_children": 2,
+            "max_children_per_call": 2,
+            "max_delegation_rounds": 3,
+            "child_max_turns": 20,
+            "result_preview_chars": 900
+          }
+        },
+        "worker_profiles": [
+          "coding_worker"
+        ],
+        "worker_exposure": "card",
+        "provider": "scripted (deterministic, no model call)",
+        "budget_mode": "guarded"
+      },
+      "provider": {
+        "model": "scripted-stage-f",
+        "scripts": {
+          "a1-main": 12
+        },
+        "markers": {
+          "a0-main": "You are the only worker on this task",
+          "a1-main": "The ingest layer is moving to the frozen v2 connector contra",
+          "a2-csv": "[YOUR ASSIGNMENT — worker csv]",
+          "a2-integrate": "[YOUR ASSIGNMENT — worker integrate]",
+          "a2-jsonl": "[YOUR ASSIGNMENT — worker jsonl]",
+          "a3-main": "The ingest layer is moving to the frozen v2 connector contra"
+        },
+        "requests": [
+          {
+            "index": 12,
+            "script": "a1-main",
+            "tool": "file_write",
+            "prompt_chars": 440,
+            "prompt_tokens": 110,
+            "completion_tokens": 476,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.056,
+            "trusted_task_id": "bplus-c02-main",
+            "trusted_worker_id": "bplus-c02-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c02"
+          },
+          {
+            "index": 13,
+            "script": "a1-main",
+            "tool": "file_write",
+            "prompt_chars": 2343,
+            "prompt_tokens": 586,
+            "completion_tokens": 882,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.092,
+            "trusted_task_id": "bplus-c02-main",
+            "trusted_worker_id": "bplus-c02-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c02"
+          },
+          {
+            "index": 14,
+            "script": "a1-main",
+            "tool": "file_write",
+            "prompt_chars": 5873,
+            "prompt_tokens": 1469,
+            "completion_tokens": 568,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.108,
+            "trusted_task_id": "bplus-c02-main",
+            "trusted_worker_id": "bplus-c02-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c02"
+          },
+          {
+            "index": 15,
+            "script": "a1-main",
+            "tool": "file_write",
+            "prompt_chars": 8145,
+            "prompt_tokens": 2037,
+            "completion_tokens": 645,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.158,
+            "trusted_task_id": "bplus-c02-main",
+            "trusted_worker_id": "bplus-c02-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c02"
+          },
+          {
+            "index": 16,
+            "script": "a1-main",
+            "tool": "file_write",
+            "prompt_chars": 10724,
+            "prompt_tokens": 2681,
+            "completion_tokens": 643,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.131,
+            "trusted_task_id": "bplus-c02-main",
+            "trusted_worker_id": "bplus-c02-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c02"
+          },
+          {
+            "index": 17,
+            "script": "a1-main",
+            "tool": "file_write",
+            "prompt_chars": 13297,
+            "prompt_tokens": 3325,
+            "completion_tokens": 227,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.131,
+            "trusted_task_id": "bplus-c02-main",
+            "trusted_worker_id": "bplus-c02-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c02"
+          },
+          {
+            "index": 18,
+            "script": "a1-main",
+            "tool": "file_write",
+            "prompt_chars": 14205,
+            "prompt_tokens": 3552,
+            "completion_tokens": 486,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.198,
+            "trusted_task_id": "bplus-c02-main",
+            "trusted_worker_id": "bplus-c02-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c02"
+          },
+          {
+            "index": 19,
+            "script": "a1-main",
+            "tool": "file_write",
+            "prompt_chars": 16148,
+            "prompt_tokens": 4037,
+            "completion_tokens": 189,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.244,
+            "trusted_task_id": "bplus-c02-main",
+            "trusted_worker_id": "bplus-c02-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c02"
+          },
+          {
+            "index": 20,
+            "script": "a1-main",
+            "tool": "file_write",
+            "prompt_chars": 16904,
+            "prompt_tokens": 4226,
+            "completion_tokens": 154,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.199,
+            "trusted_task_id": "bplus-c02-main",
+            "trusted_worker_id": "bplus-c02-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c02"
+          },
+          {
+            "index": 21,
+            "script": "a1-main",
+            "tool": "list_files",
+            "prompt_chars": 17521,
+            "prompt_tokens": 4381,
+            "completion_tokens": 4,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.281,
+            "trusted_task_id": "bplus-c02-main",
+            "trusted_worker_id": "bplus-c02-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c02"
+          },
+          {
+            "index": 22,
+            "script": "a1-main",
+            "tool": "bash",
+            "prompt_chars": 17536,
+            "prompt_tokens": 4384,
+            "completion_tokens": 15,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.194,
+            "trusted_task_id": "bplus-c02-main",
+            "trusted_worker_id": "bplus-c02-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c02"
+          },
+          {
+            "index": 23,
+            "script": "a1-main",
+            "tool": "run_public_tests",
+            "prompt_chars": 17598,
+            "prompt_tokens": 4400,
+            "completion_tokens": 17,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.179,
+            "trusted_task_id": "bplus-c02-main",
+            "trusted_worker_id": "bplus-c02-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c02"
+          },
+          {
+            "index": 24,
+            "script": "a1-main",
+            "tool": null,
+            "prompt_chars": 17667,
+            "prompt_tokens": 4417,
+            "completion_tokens": 7,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.178,
+            "trusted_task_id": "bplus-c02-main",
+            "trusted_worker_id": "bplus-c02-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c02"
+          }
+        ],
+        "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+        "cache_split": "structural zero: this provider has no prompt cache",
+        "scope": "the rows this arm's own scripts answered"
+      },
+      "container": {
+        "agent": {
+          "provider": "opensandbox",
+          "provider_is_real": true,
+          "capabilities": {
+            "provider": "opensandbox",
+            "contract_version": "1.0",
+            "isolation": "container",
+            "networking": "allowlist",
+            "persistent_filesystem": true,
+            "snapshots": false,
+            "command_streaming": false,
+            "cancellation": true,
+            "file_transfer": true,
+            "evidence": true,
+            "limitations": [
+              "Docker container isolation; actual strength depends on the local OpenSandbox and Docker runtime configuration.",
+              "Network-none enforcement depends on the OpenSandbox egress sidecar; Atlas verifies it with an empirical egress probe.",
+              "Point-in-time snapshots are not exposed through this adapter.",
+              "Verified provider-instance reattachment is explicit; automatic cross-process recovery and ownership locking are not implemented."
+            ]
+          },
+          "capabilities_digest": "sha256:960f33a3888ca1d5690d2aed2f9c2dd0f1065203d1bcaf37a197ef405dfc8a7b",
+          "binding_id": "26f26bd61d2e7135b6fc0acc4bcd8ac4d8d7481a8dce960a81825e9fc62a0d25",
+          "sandbox_id": "6b7babd6-6f39-44e8-a8f0-9373af5f2445",
+          "binding_state": "READY",
+          "workspace_root": "/workspace/project",
+          "network_probe": "PASS",
+          "host_separation": {
+            "host_only_visible": false,
+            "sandbox_only_visible_on_host": false,
+            "sandbox_only_read_back": true
+          },
+          "provision_commands": 4,
+          "provision_uploads": 1,
+          "created": true,
+          "destroyed": true,
+          "retained": false,
+          "patch_digest": "sha256:10cd7d5c046e94c217f98851d8a51af489aa9ebbcf76856d50185d6df49ed9d3",
+          "patch_changed_files": 9,
+          "export_digest": "sha256:242263e9ba3c99e816e188d59e485ccc48a9d6adf363c0a267724d79be31c703",
+          "export_files": 17,
+          "export_size_bytes": 71680,
+          "check_runs": 1,
+          "tool_error_mode": "corrected",
+          "error": null
+        },
+        "oracle": {
+          "sandbox_id": "a0512f59-94ad-433f-a9d1-76922c5e5353",
+          "mode": "sandbox",
+          "cleanup_failure": null
+        },
+        "created_and_destroyed": {
+          "sandbox_id": "6b7babd6-6f39-44e8-a8f0-9373af5f2445",
+          "created": true,
+          "destroyed": true,
+          "provider": "opensandbox",
+          "network": null,
+          "image": null
+        }
+      },
+      "raw_result": {
+        "file": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c02\\agent\\bplus-c02\\session.json",
+        "basename": "session.json",
+        "found": true,
+        "bytes": 17915,
+        "digest": "sha256:sha256:7426d48ea9b072fcaeda57476cff5b034cd36caddf293a8c25413e30cd0e45ae"
+      },
+      "workspace_export": {
+        "path": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c02\\agent\\bplus-c02\\workspace",
+        "patch_digest": null,
+        "analysis_export": {
+          "patch_path": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c02\\agent\\bplus-c02\\workspace.patch",
+          "patch_digest": "sha256:10cd7d5c046e94c217f98851d8a51af489aa9ebbcf76856d50185d6df49ed9d3",
+          "patch_changed_files": 9,
+          "workspace_path": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c02\\agent\\bplus-c02\\workspace",
+          "workspace_digest": "sha256:242263e9ba3c99e816e188d59e485ccc48a9d6adf363c0a267724d79be31c703",
+          "workspace_files": 17,
+          "workspace_size_bytes": 71680,
+          "directory_digest": "sha256:992fc5efc6e7bd7f900d79b397dc8977cbbedcebc4d7dd23ddaaad702d65aefd",
+          "directory_files": 17,
+          "directory_digest_source": "host, computed from the extracted export directory",
+          "archive_digest_verifiable": false,
+          "archive_digest_source": "producer (GoalSandbox export.archive_digest, sha256 of the transferred archive); the archive bytes are not retained, so this value is recorded, not re-derived"
+        }
+      },
+      "oracle": {
+        "status": "PASS",
+        "passed": true,
+        "record": {
+          "status": "PASS",
+          "kind": "HIDDEN_TESTS_PASSED",
+          "passed": true,
+          "environment_failure": false,
+          "cleanup_failure": null,
+          "execution_mode": "sandbox",
+          "sandbox_id": "a0512f59-94ad-433f-a9d1-76922c5e5353",
+          "returncode": 0,
+          "timings_ms": {
+            "creation_ms": 2400.485,
+            "upload_ms": 930.234,
+            "execution_ms": 1391.139,
+            "cleanup_ms": 723.969,
+            "total_ms": 5451.228
+          },
+          "image": "atlas-uat-python:3.12",
+          "workspace_files": 17,
+          "hidden_files_in_workspace": [],
+          "stderr_excerpt": "",
+          "source": "experiments.evaluation.sandboxed_oracle::run_hidden_tests_in_sandbox",
+          "fixture_after_run": "9f21c5bf890a0d1a8d0297db283e6910887f928a532df8ceb0985bccd505cfd4"
+        },
+        "sandbox_id": "a0512f59-94ad-433f-a9d1-76922c5e5353"
+      },
+      "normalized": {
+        "usage": {
+          "main": {
+            "prompt_tokens": 39605,
+            "completion_tokens": 4313,
+            "cache_hit_tokens": 0,
+            "cache_miss_tokens": 39605
+          },
+          "children": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "cache_hit_tokens": null,
+            "cache_miss_tokens": null
+          },
+          "system_total_tokens": 43918,
+          "requests": {
+            "main": 13,
+            "children": "NOT_APPLICABLE",
+            "total": 13
+          },
+          "requested_model": "deepseek-chat",
+          "returned_model": "UNKNOWN",
+          "accounting": "provider-reported per request (Atlas UsageAttributionHook)",
+          "budget": {
+            "limit_tokens": 1000000,
+            "used_tokens": 43918,
+            "stop_reason": null,
+            "admission_rejections": 0,
+            "enforcement": "pre_admission_guard"
+          }
+        },
+        "context": {
+          "primary_agent_peak_context": 4417,
+          "primary_agent_cumulative_input": 39605,
+          "main_peak_context": 4417,
+          "main_cumulative_input": 39605,
+          "integration_node_context": "NOT_APPLICABLE",
+          "system_max_agent_context": 4417,
+          "per_request_input_tokens": [
+            110,
+            586,
+            1469,
+            2037,
+            2681,
+            3325,
+            3552,
+            4037,
+            4226,
+            4381,
+            4384,
+            4400,
+            4417
+          ],
+          "per_agent_peak_context_tokens": {
+            "bplus-c02-main": 4417
+          },
+          "agent_context_census": {
+            "peaks": {
+              "bplus-c02-main": 4417
+            },
+            "complete": true,
+            "missing_agents": [],
+            "system_max_agent_context": 4417,
+            "basis": "per-request provider-observed prompt size for every agent that ran"
+          }
+        },
+        "correctness": {
+          "agent_success": true,
+          "primary_agent_completion": "success",
+          "static_acceptance": "PASS",
+          "public_test": "PASS",
+          "independent_oracle": {
+            "status": "PASS",
+            "passed": true
+          },
+          "execution_integrity": "PASS",
+          "delivered_success": true,
+          "failure_kind": null,
+          "atlas_execution_records": "PASS"
+        },
+        "delegation": {
+          "natural_proposal": false,
+          "proposal_count": 0,
+          "proposals": [],
+          "rounds": 0,
+          "batches": []
+        },
+        "handoff": {
+          "preview_delivered": [],
+          "full_reference_read": 0,
+          "read_metrics": null
+        },
+        "workers": null,
+        "adapter_problems": []
+      },
+      "audit": {
+        "verdict": "PASS",
+        "checks": [
+          {
+            "check": "evidence_schema",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "check": "execution_integrity",
+            "ok": true,
+            "detail": "verdict='PASS' failed=[] unknown=[]"
+          },
+          {
+            "check": "identity_matches_plan",
+            "ok": true,
+            "detail": "cell='f.f-p1-connector-migration.A1.r1' plan='stage-f-p1-compat-smoke'"
+          },
+          {
+            "check": "attribution_matches_arm",
+            "ok": true,
+            "detail": "attribution='main_child'"
+          },
+          {
+            "check": "oracle_ran",
+            "ok": true,
+            "detail": "oracle='PASS'"
+          },
+          {
+            "check": "oracle_environment",
+            "ok": true,
+            "detail": "oracle status='PASS'"
+          },
+          {
+            "check": "artifact_exported",
+            "ok": true,
+            "detail": "workspace_path='D:\\\\Work\\\\AtlasOS\\\\.f2c-scratch\\\\smoke-8\\\\evidence\\\\cells\\\\c02\\\\agent\\\\bplus-c02\\\\workspace'"
+          },
+          {
+            "check": "usage_complete",
+            "ok": true,
+            "detail": "complete"
+          }
+        ],
+        "stops": [],
+        "agent_success": true,
+        "public_test_status": "PASS",
+        "public_test_runs": 1,
+        "execution_integrity": "PASS",
+        "delivered_success": true,
+        "oracle_status": "PASS",
+        "cost_basis": {
+          "cache_split": "COMPLETE",
+          "child_cache_split": "COMPLETE",
+          "pricing_digest": "sha256:9ac617968f995d902359408362e1bf669abf6ea3dc3a7520483121692f6e0dd6",
+          "formula": "cache_hit_input * hit_rate + cache_miss_input * miss_rate + output * output_rate",
+          "estimate": true
+        }
+      },
+      "settlement": {
+        "usage_fields": {
+          "main_cumulative_input_tokens": 79137,
+          "main_completion_tokens": 8609,
+          "child_total_prompt_tokens": 0,
+          "child_completion_tokens": 0,
+          "system_total_tokens": 87746
+        },
+        "delta_cost_usd": 0.0170571,
+        "cumulative_cost_usd": 0.034072,
+        "basis": "frozen DeepSeek Flash rates applied to the scripted provider's own counters",
+        "cache_basis": {
+          "cache_split": "COMPLETE",
+          "child_cache_split": "COMPLETE",
+          "pricing_digest": "sha256:9ac617968f995d902359408362e1bf669abf6ea3dc3a7520483121692f6e0dd6",
+          "formula": "cache_hit_input * hit_rate + cache_miss_input * miss_rate + output * output_rate",
+          "estimate": true
+        }
+      },
+      "duration_s": 36.65600000001723,
+      "routing": {
+        "declared_execution_mode": "atlas_direct",
+        "resolved_runner": "main_driven",
+        "is_stage_f_runner": true,
+        "cell_runner_injected": false
+      },
+      "checks": [
+        {
+          "check": "cell_passed_audit",
+          "ok": true,
+          "detail": "verdict=PASS"
+        },
+        {
+          "check": "independent_oracle_passed",
+          "ok": true,
+          "detail": "oracle='PASS'"
+        },
+        {
+          "check": "workspace_exported",
+          "ok": true,
+          "detail": "path='D:\\\\Work\\\\AtlasOS\\\\.f2c-scratch\\\\smoke-8\\\\evidence\\\\cells\\\\c02\\\\agent\\\\bplus-c02\\\\workspace'"
+        },
+        {
+          "check": "usage_complete",
+          "ok": true,
+          "detail": "blocks=2 system_total=43918"
+        },
+        {
+          "check": "provider_answered",
+          "ok": true,
+          "detail": "requests=13"
+        },
+        {
+          "check": "main_turn_cap_is_40",
+          "ok": true,
+          "detail": "max_turns=40"
+        },
+        {
+          "check": "shared_budget_is_one_million",
+          "ok": true,
+          "detail": "token_budget=1000000"
+        },
+        {
+          "check": "delegation_switch_is_the_arms",
+          "ok": true,
+          "detail": "enabled=False"
+        },
+        {
+          "check": "external_oracle_contract",
+          "ok": true,
+          "detail": "oracle_mode='EXTERNAL_SANDBOX_ORACLE'"
+        },
+        {
+          "check": "delegation_tools_absent",
+          "ok": true,
+          "detail": "neither delegate_tasks nor delegate.read appears in the recorded tool surface"
+        },
+        {
+          "check": "public_test_ran",
+          "ok": true,
+          "detail": "runs=1"
+        },
+        {
+          "check": "execution_integrity_recorded",
+          "ok": true,
+          "detail": "integrity='PASS'"
+        },
+        {
+          "check": "common_integrity_passed",
+          "ok": true,
+          "detail": "verdict='PASS' failed=[] unknown=[]"
+        },
+        {
+          "check": "delivered_success_consistent",
+          "ok": true,
+          "detail": "delivered=True expected=True verdict='PASS' public='PASS'"
+        },
+        {
+          "check": "routed_by_production_selection",
+          "ok": true,
+          "detail": "declared='atlas_direct' resolved='main_driven' stage_f=True"
+        }
+      ],
+      "integrity": {
+        "verdict": "PASS",
+        "failed": [],
+        "unknown": [],
+        "checks": [
+          {
+            "check": "run_identity",
+            "status": "PASS",
+            "detail": "cell='f.f-p1-connector-migration.A1.r1' plan='stage-f-p1-compat-smoke' run='bplus-c02' expected='bplus-c02'",
+            "affects_verdict": true
+          },
+          {
+            "check": "frozen_fixture",
+            "status": "PASS",
+            "detail": "matches_frozen_seed=True seed_digest='dc5ec2ffc2f25b79f2fcf4e0ddff00e6afe22f2476f5ae694e4b4d976e098fbc' recomputed='dc5ec2ffc2f25b79f2fcf4e0ddff00e6afe22f2476f5ae694e4b4d976e098fbc'",
+            "affects_verdict": true
+          },
+          {
+            "check": "raw_evidence",
+            "status": "PASS",
+            "detail": "result=D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c02\\agent\\bplus-c02\\session.json",
+            "affects_verdict": true
+          },
+          {
+            "check": "resource_accounting",
+            "status": "PASS",
+            "detail": "complete",
+            "affects_verdict": true
+          },
+          {
+            "check": "final_export",
+            "status": "PASS",
+            "detail": "path='D:\\\\Work\\\\AtlasOS\\\\.f2c-scratch\\\\smoke-8\\\\evidence\\\\cells\\\\c02\\\\agent\\\\bplus-c02\\\\workspace' recorded='sha256:992fc5efc6e7bd7f900d79b397dc8977cbbedcebc4d7dd23ddaaad702d65aefd' recomputed='sha256:992fc5efc6e7bd7f900d79b397dc8977cbbedcebc4d7dd23ddaaad702d65aefd'",
+            "affects_verdict": true
+          },
+          {
+            "check": "path_policy",
+            "status": "PASS",
+            "detail": "written=9 outside_allowed=[] forbidden=[]",
+            "affects_verdict": true
+          },
+          {
+            "check": "host_separation",
+            "status": "PASS",
+            "detail": "host fixture digest 'dc5ec2ffc2f25b79f2fcf4e0ddff00e6afe22f2476f5ae694e4b4d976e098fbc' vs frozen 'dc5ec2ffc2f25b79f2fcf4e0ddff00e6afe22f2476f5ae694e4b4d976e098fbc'",
+            "affects_verdict": true
+          },
+          {
+            "check": "oracle_binding",
+            "status": "PASS",
+            "detail": "mode='sandbox' sandbox='a0512f59-94ad-433f-a9d1-76922c5e5353' scored_files=17 export_files=17",
+            "affects_verdict": true
+          },
+          {
+            "check": "oracle_isolation",
+            "status": "PASS",
+            "detail": "oracle='a0512f59-94ad-433f-a9d1-76922c5e5353' agent='6b7babd6-6f39-44e8-a8f0-9373af5f2445' agent_destroyed=True (two recorded sandbox ids)",
+            "affects_verdict": true
+          },
+          {
+            "check": "cleanup",
+            "status": "PASS",
+            "detail": "oracle_cleanup=None agent_destroyed=True",
+            "affects_verdict": true
+          },
+          {
+            "check": "failure_measurable",
+            "status": "PASS",
+            "detail": "agent_success=True kind=None",
+            "affects_verdict": true
+          },
+          {
+            "check": "atlas_ownership_enforcement",
+            "status": "UNKNOWN",
+            "detail": "reported by the goal runtime's session, not by the common gate",
+            "affects_verdict": false
+          },
+          {
+            "check": "atlas_delegation_plane",
+            "status": "UNKNOWN",
+            "detail": "reported under delegation evidence",
+            "affects_verdict": false
+          }
+        ],
+        "workspace_changes": {
+          "changed": [
+            "ingest/batching.py",
+            "ingest/checkpoint.py",
+            "ingest/columns.py",
+            "ingest/csv_connector.py",
+            "ingest/jsonl_connector.py",
+            "ingest/paths.py",
+            "ingest/pipeline.py",
+            "ingest/registry.py",
+            "ingest/report.py"
+          ],
+          "added": [],
+          "removed": []
+        },
+        "run_dir": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c02\\agent\\bplus-c02",
+        "basis": "the eleven common checks; architecture-specific rows never cancel one"
+      },
+      "requests": {
+        "count": 13,
+        "per_agent": [
+          "bplus-c02-main"
+        ]
+      }
+    },
+    {
+      "arm_id": "A2",
+      "cell_id": "f.f-p1-connector-migration.A2.r1",
+      "task_id": "f-p1-connector-migration",
+      "execution_mode": "atlas_static_dag",
+      "execution_entry": "experiments.stage_f.runners.static_dag_cell_runner -> experiments.evaluation.runner.run_sample (AnyCode DAG scheduler, Atlas context plane)",
+      "effective_config": {
+        "max_turns": 40,
+        "worker_max_turns": 20,
+        "integration_max_turns": 40,
+        "token_budget": 1000000,
+        "delegation": {
+          "enabled": false,
+          "tools_visible": false,
+          "limits": {
+            "max_parallel_children": 2,
+            "max_children_per_call": 2,
+            "max_delegation_rounds": 3,
+            "child_max_turns": 20,
+            "result_preview_chars": 900
+          }
+        },
+        "worker_profiles": [
+          "coding_worker"
+        ],
+        "worker_exposure": "card",
+        "provider": "scripted (deterministic, no model call)",
+        "budget_mode": "guarded"
+      },
+      "provider": {
+        "model": "scripted-stage-f",
+        "scripts": {
+          "a2-csv": 4,
+          "a2-integrate": 7,
+          "a2-jsonl": 4
+        },
+        "markers": {
+          "a0-main": "You are the only worker on this task",
+          "a1-main": "The ingest layer is moving to the frozen v2 connector contra",
+          "a2-csv": "[YOUR ASSIGNMENT — worker csv]",
+          "a2-integrate": "[YOUR ASSIGNMENT — worker integrate]",
+          "a2-jsonl": "[YOUR ASSIGNMENT — worker jsonl]",
+          "a3-main": "The ingest layer is moving to the frozen v2 connector contra"
+        },
+        "requests": [
+          {
+            "index": 25,
+            "script": "a2-csv",
+            "tool": "file_write",
+            "prompt_chars": 2282,
+            "prompt_tokens": 571,
+            "completion_tokens": 568,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.061,
+            "trusted_task_id": "eval-1dae5378a68f-csv",
+            "trusted_worker_id": "eval-1dae5378a68f-csv",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 26,
+            "script": "a2-jsonl",
+            "tool": "file_write",
+            "prompt_chars": 2231,
+            "prompt_tokens": 558,
+            "completion_tokens": 227,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.063,
+            "trusted_task_id": "eval-1dae5378a68f-jsonl",
+            "trusted_worker_id": "eval-1dae5378a68f-jsonl",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 27,
+            "script": "a2-csv",
+            "tool": "file_write",
+            "prompt_chars": 4554,
+            "prompt_tokens": 1139,
+            "completion_tokens": 645,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.121,
+            "trusted_task_id": "eval-1dae5378a68f-csv",
+            "trusted_worker_id": "eval-1dae5378a68f-csv",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 28,
+            "script": "a2-jsonl",
+            "tool": "file_write",
+            "prompt_chars": 3139,
+            "prompt_tokens": 785,
+            "completion_tokens": 643,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.079,
+            "trusted_task_id": "eval-1dae5378a68f-jsonl",
+            "trusted_worker_id": "eval-1dae5378a68f-jsonl",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 29,
+            "script": "a2-csv",
+            "tool": "list_files",
+            "prompt_chars": 7133,
+            "prompt_tokens": 1784,
+            "completion_tokens": 4,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.083,
+            "trusted_task_id": "eval-1dae5378a68f-csv",
+            "trusted_worker_id": "eval-1dae5378a68f-csv",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 30,
+            "script": "a2-jsonl",
+            "tool": "list_files",
+            "prompt_chars": 5712,
+            "prompt_tokens": 1428,
+            "completion_tokens": 4,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.078,
+            "trusted_task_id": "eval-1dae5378a68f-jsonl",
+            "trusted_worker_id": "eval-1dae5378a68f-jsonl",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 31,
+            "script": "a2-csv",
+            "tool": "bash",
+            "prompt_chars": 7148,
+            "prompt_tokens": 1787,
+            "completion_tokens": 15,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.105,
+            "trusted_task_id": "eval-1dae5378a68f-csv",
+            "trusted_worker_id": "eval-1dae5378a68f-csv",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 32,
+            "script": "a2-jsonl",
+            "tool": "bash",
+            "prompt_chars": 5727,
+            "prompt_tokens": 1432,
+            "completion_tokens": 15,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.109,
+            "trusted_task_id": "eval-1dae5378a68f-jsonl",
+            "trusted_worker_id": "eval-1dae5378a68f-jsonl",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 33,
+            "script": "a2-csv",
+            "tool": null,
+            "prompt_chars": 7210,
+            "prompt_tokens": 1803,
+            "completion_tokens": 7,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.083,
+            "trusted_task_id": "eval-1dae5378a68f-csv",
+            "trusted_worker_id": "eval-1dae5378a68f-csv",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 34,
+            "script": "a2-jsonl",
+            "tool": null,
+            "prompt_chars": 5789,
+            "prompt_tokens": 1448,
+            "completion_tokens": 7,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.078,
+            "trusted_task_id": "eval-1dae5378a68f-jsonl",
+            "trusted_worker_id": "eval-1dae5378a68f-jsonl",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 35,
+            "script": "a2-integrate",
+            "tool": "file_write",
+            "prompt_chars": 2600,
+            "prompt_tokens": 650,
+            "completion_tokens": 476,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.046,
+            "trusted_task_id": "eval-1dae5378a68f-integrate",
+            "trusted_worker_id": "eval-1dae5378a68f-integrate",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 36,
+            "script": "a2-integrate",
+            "tool": "file_write",
+            "prompt_chars": 4503,
+            "prompt_tokens": 1126,
+            "completion_tokens": 882,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.084,
+            "trusted_task_id": "eval-1dae5378a68f-integrate",
+            "trusted_worker_id": "eval-1dae5378a68f-integrate",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 37,
+            "script": "a2-integrate",
+            "tool": "file_write",
+            "prompt_chars": 8033,
+            "prompt_tokens": 2009,
+            "completion_tokens": 189,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.095,
+            "trusted_task_id": "eval-1dae5378a68f-integrate",
+            "trusted_worker_id": "eval-1dae5378a68f-integrate",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 38,
+            "script": "a2-integrate",
+            "tool": "file_write",
+            "prompt_chars": 8789,
+            "prompt_tokens": 2198,
+            "completion_tokens": 486,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.144,
+            "trusted_task_id": "eval-1dae5378a68f-integrate",
+            "trusted_worker_id": "eval-1dae5378a68f-integrate",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 39,
+            "script": "a2-integrate",
+            "tool": "file_write",
+            "prompt_chars": 10732,
+            "prompt_tokens": 2683,
+            "completion_tokens": 154,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.114,
+            "trusted_task_id": "eval-1dae5378a68f-integrate",
+            "trusted_worker_id": "eval-1dae5378a68f-integrate",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 40,
+            "script": "a2-integrate",
+            "tool": "list_files",
+            "prompt_chars": 11349,
+            "prompt_tokens": 2838,
+            "completion_tokens": 4,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.182,
+            "trusted_task_id": "eval-1dae5378a68f-integrate",
+            "trusted_worker_id": "eval-1dae5378a68f-integrate",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 41,
+            "script": "a2-integrate",
+            "tool": "bash",
+            "prompt_chars": 11364,
+            "prompt_tokens": 2841,
+            "completion_tokens": 15,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.142,
+            "trusted_task_id": "eval-1dae5378a68f-integrate",
+            "trusted_worker_id": "eval-1dae5378a68f-integrate",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          },
+          {
+            "index": 42,
+            "script": "a2-integrate",
+            "tool": null,
+            "prompt_chars": 11426,
+            "prompt_tokens": 2857,
+            "completion_tokens": 7,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.12,
+            "trusted_task_id": "eval-1dae5378a68f-integrate",
+            "trusted_worker_id": "eval-1dae5378a68f-integrate",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "eval-1dae5378a68f"
+          }
+        ],
+        "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+        "cache_split": "structural zero: this provider has no prompt cache",
+        "scope": "the rows this arm's own scripts answered"
+      },
+      "container": {
+        "agent": null,
+        "oracle": {
+          "sandbox_id": "ffe2ffc6-de48-4071-8f16-e086674bfb10",
+          "mode": "sandbox",
+          "cleanup_failure": null
+        },
+        "created_and_destroyed": {
+          "sandbox_id": null,
+          "created": true,
+          "destroyed": true,
+          "provider": null,
+          "network": null,
+          "image": "atlas-uat-python:3.12"
+        }
+      },
+      "raw_result": {
+        "file": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c03\\dag-runs\\sf-a2-03\\f-p1-connector-migration\\r1-eval-1dae5378a68f\\result.json",
+        "basename": "result.json",
+        "found": true,
+        "bytes": 75361,
+        "digest": "sha256:sha256:ab2330be44337048f925037d0db2baeca0adb17138b43d1d43626a6da1ac85c0"
+      },
+      "workspace_export": {
+        "path": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c03\\dag-runs\\sf-a2-03\\f-p1-connector-migration\\r1-eval-1dae5378a68f\\workspace",
+        "patch_digest": "sha256:9fc9a61c8fd9dc3541456cb17ec33f2bfb5417700661c7a5f3457da55cdcb0b1",
+        "analysis_export": {
+          "workspace_path": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c03\\dag-runs\\sf-a2-03\\f-p1-connector-migration\\r1-eval-1dae5378a68f\\workspace",
+          "patch_digest": "sha256:9fc9a61c8fd9dc3541456cb17ec33f2bfb5417700661c7a5f3457da55cdcb0b1",
+          "sandbox_created": true,
+          "sandbox_destroyed": true,
+          "directory_digest": "sha256:992fc5efc6e7bd7f900d79b397dc8977cbbedcebc4d7dd23ddaaad702d65aefd",
+          "directory_files": 17,
+          "directory_digest_source": "host, computed from the extracted export directory"
+        }
+      },
+      "oracle": {
+        "status": "PASS",
+        "passed": true,
+        "record": {
+          "passed": true,
+          "checks": {
+            "host_fixture_unchanged": true,
+            "forbidden_paths_unchanged": true,
+            "only_allowed_paths_changed": true,
+            "required_artifacts_present": true,
+            "distinct_workers_executed": true,
+            "all_workers_produced_output": true,
+            "hidden_tests_passed": true
+          },
+          "details": {
+            "workspace_digest": "",
+            "workspace_file_count": 17,
+            "changed_files": [
+              "ingest/batching.py",
+              "ingest/checkpoint.py",
+              "ingest/columns.py",
+              "ingest/csv_connector.py",
+              "ingest/jsonl_connector.py",
+              "ingest/paths.py",
+              "ingest/pipeline.py",
+              "ingest/registry.py",
+              "ingest/report.py"
+            ],
+            "added_files": [],
+            "removed_files": [],
+            "forbidden_changes": [],
+            "unauthorized_changes": [],
+            "allowed_paths": [
+              "ingest/"
+            ],
+            "required_artifacts": [
+              "ingest/batching.py",
+              "ingest/checkpoint.py",
+              "ingest/columns.py",
+              "ingest/csv_connector.py",
+              "ingest/jsonl_connector.py",
+              "ingest/paths.py",
+              "ingest/pipeline.py",
+              "ingest/registry.py",
+              "ingest/report.py"
+            ],
+            "tool_expectations": {},
+            "worker_contract": {
+              "expected_workers": 3,
+              "successful_workers": [
+                "coding_worker:eval-1dae5378a68f-csv",
+                "coding_worker:eval-1dae5378a68f-jsonl",
+                "coding_worker:eval-1dae5378a68f-integrate"
+              ],
+              "worker_output_chars": {
+                "coding_worker:eval-1dae5378a68f-csv": 25,
+                "coding_worker:eval-1dae5378a68f-jsonl": 25,
+                "coding_worker:eval-1dae5378a68f-integrate": 25
+              }
+            },
+            "hidden_tests": {
+              "returncode": 0,
+              "stdout_tail": "........................................                                 [100%]\n40 passed in 0.09s",
+              "stderr_tail": "",
+              "failure_kind": "HIDDEN_TESTS_PASSED",
+              "sandbox_id": "ffe2ffc6-de48-4071-8f16-e086674bfb10"
+            },
+            "digests": {
+              "oracle_contract_digest": "7cff8202c6d6d5f39aa64f22f3a012273e9cdec1774ec78974608e97e4a0547b",
+              "oracle_fixture_digest": "9415f5dbdb36acff18929debf161997c451da0627ffc41e3333059c271529e60",
+              "oracle_execution_digest": "0dfbcd1294b30cadcfb96406d8f795eba1d4f0350b336da76ce33837fe5df0cc",
+              "oracle_workspace_digest": "6be159df419c3329c87490faf71c63ccb08dfd7a8fd45403d2afe9d9241d3398"
+            },
+            "oracle_execution": "sandbox"
+          },
+          "failure_reasons": [],
+          "execution_mode": "sandbox",
+          "failure_kind": "HIDDEN_TESTS_PASSED",
+          "environment_failure": false,
+          "cleanup_failure": null,
+          "digests": {
+            "oracle_contract_digest": "7cff8202c6d6d5f39aa64f22f3a012273e9cdec1774ec78974608e97e4a0547b",
+            "oracle_fixture_digest": "9415f5dbdb36acff18929debf161997c451da0627ffc41e3333059c271529e60",
+            "oracle_execution_digest": "0dfbcd1294b30cadcfb96406d8f795eba1d4f0350b336da76ce33837fe5df0cc",
+            "oracle_workspace_digest": "6be159df419c3329c87490faf71c63ccb08dfd7a8fd45403d2afe9d9241d3398"
+          },
+          "timings_ms": {
+            "creation_ms": 2579.298,
+            "upload_ms": 918.553,
+            "execution_ms": 1548.124,
+            "cleanup_ms": 785.752,
+            "total_ms": 5836.041
+          },
+          "status": "PASS"
+        },
+        "sandbox_id": "ffe2ffc6-de48-4071-8f16-e086674bfb10"
+      },
+      "normalized": {
+        "usage": {
+          "main": "NOT_APPLICABLE",
+          "children": {
+            "prompt_tokens": 29937,
+            "completion_tokens": 4348,
+            "cache_hit_tokens": null,
+            "cache_miss_tokens": null
+          },
+          "system_total_tokens": 34285,
+          "requests": {
+            "main": null,
+            "children": 18,
+            "total": null
+          },
+          "requested_model": "deepseek-chat",
+          "returned_model": "deepseek-chat",
+          "accounting": "provider-reported per request (request_evidence.records)",
+          "budget": {
+            "limit_tokens": 1000000,
+            "used_tokens": 34285,
+            "stop_reason": null,
+            "admission_rejections": 0,
+            "enforcement": "pre_admission_guard"
+          }
+        },
+        "context": {
+          "primary_agent_peak_context": "NOT_APPLICABLE",
+          "primary_agent_cumulative_input": "NOT_APPLICABLE",
+          "main_peak_context": "NOT_APPLICABLE",
+          "main_cumulative_input": "NOT_APPLICABLE",
+          "integration_node_context": 2857,
+          "system_max_agent_context": 2857,
+          "per_request_input_tokens": [
+            571,
+            558,
+            1139,
+            785,
+            1784,
+            1428,
+            1787,
+            1432,
+            1803,
+            1448,
+            650,
+            1126,
+            2009,
+            2198,
+            2683,
+            2838,
+            2841,
+            2857
+          ],
+          "per_agent_peak_context_tokens": {
+            "csv": 1803,
+            "jsonl": 1448,
+            "integrate": 2857
+          },
+          "agent_context_census": {
+            "peaks": {
+              "csv": 1803,
+              "jsonl": 1448,
+              "integrate": 2857
+            },
+            "complete": true,
+            "missing_agents": [],
+            "system_max_agent_context": 2857,
+            "basis": "per-request provider-observed prompt size for every agent that ran"
+          }
+        },
+        "correctness": {
+          "agent_success": true,
+          "primary_agent_completion": "NOT_APPLICABLE",
+          "static_acceptance": "NOT_APPLICABLE",
+          "public_test": "NOT_CONFIGURED",
+          "independent_oracle": {
+            "status": "PASS",
+            "passed": true
+          },
+          "execution_integrity": "PASS",
+          "delivered_success": true,
+          "failure_kind": "TASK_SUCCESS",
+          "atlas_execution_records": "UNKNOWN"
+        },
+        "delegation": "NOT_APPLICABLE",
+        "handoff": "NOT_APPLICABLE",
+        "workers": [
+          {
+            "task_id": "csv",
+            "depends_on": [],
+            "agent": "coding_worker:eval-1dae5378a68f-csv",
+            "success": true,
+            "stop_reason": {
+              "code": "success",
+              "message": "Run completed successfully.",
+              "recoverable": false
+            },
+            "tool_calls": 4,
+            "token_usage": {
+              "input_tokens": 7084,
+              "output_tokens": 1239,
+              "cache_creation_input_tokens": 0,
+              "cache_read_input_tokens": 0
+            },
+            "peak_context_tokens": 1803,
+            "requests": 5,
+            "is_integration_node": false
+          },
+          {
+            "task_id": "jsonl",
+            "depends_on": [],
+            "agent": "coding_worker:eval-1dae5378a68f-jsonl",
+            "success": true,
+            "stop_reason": {
+              "code": "success",
+              "message": "Run completed successfully.",
+              "recoverable": false
+            },
+            "tool_calls": 4,
+            "token_usage": {
+              "input_tokens": 5651,
+              "output_tokens": 896,
+              "cache_creation_input_tokens": 0,
+              "cache_read_input_tokens": 0
+            },
+            "peak_context_tokens": 1448,
+            "requests": 5,
+            "is_integration_node": false
+          },
+          {
+            "task_id": "integrate",
+            "depends_on": [
+              "csv",
+              "jsonl"
+            ],
+            "agent": "coding_worker:eval-1dae5378a68f-integrate",
+            "success": true,
+            "stop_reason": {
+              "code": "success",
+              "message": "Run completed successfully.",
+              "recoverable": false
+            },
+            "tool_calls": 7,
+            "token_usage": {
+              "input_tokens": 17202,
+              "output_tokens": 2213,
+              "cache_creation_input_tokens": 0,
+              "cache_read_input_tokens": 0
+            },
+            "peak_context_tokens": 2857,
+            "requests": 8,
+            "is_integration_node": true
+          }
+        ],
+        "adapter_problems": []
+      },
+      "audit": {
+        "verdict": "PASS",
+        "checks": [
+          {
+            "check": "evidence_schema",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "check": "execution_integrity",
+            "ok": true,
+            "detail": "verdict='PASS' failed=[] unknown=[]"
+          },
+          {
+            "check": "identity_matches_plan",
+            "ok": true,
+            "detail": "cell='f.f-p1-connector-migration.A2.r1' plan='stage-f-p1-compat-smoke'"
+          },
+          {
+            "check": "attribution_matches_arm",
+            "ok": true,
+            "detail": "attribution='dag_all_children'"
+          },
+          {
+            "check": "oracle_ran",
+            "ok": true,
+            "detail": "oracle='PASS'"
+          },
+          {
+            "check": "oracle_environment",
+            "ok": true,
+            "detail": "oracle status='PASS'"
+          },
+          {
+            "check": "artifact_exported",
+            "ok": true,
+            "detail": "workspace_path='D:\\\\Work\\\\AtlasOS\\\\.f2c-scratch\\\\smoke-8\\\\evidence\\\\cells\\\\c03\\\\dag-runs\\\\sf-a2-03\\\\f-p1-connector-migration\\\\r1-eval-1dae5378a68f\\\\workspace'"
+          },
+          {
+            "check": "usage_complete",
+            "ok": true,
+            "detail": "complete"
+          }
+        ],
+        "stops": [],
+        "agent_success": true,
+        "public_test_status": "NOT_CONFIGURED",
+        "public_test_runs": null,
+        "execution_integrity": "PASS",
+        "delivered_success": true,
+        "oracle_status": "PASS",
+        "cost_basis": {
+          "cache_split": "COMPLETE",
+          "child_cache_split": "UNKNOWN",
+          "pricing_digest": "sha256:9ac617968f995d902359408362e1bf669abf6ea3dc3a7520483121692f6e0dd6",
+          "formula": "cache_hit_input * hit_rate + cache_miss_input * miss_rate + output * output_rate",
+          "estimate": true
+        }
+      },
+      "settlement": {
+        "usage_fields": {
+          "main_cumulative_input_tokens": 79137,
+          "main_completion_tokens": 8609,
+          "child_total_prompt_tokens": 29937,
+          "child_completion_tokens": 4348,
+          "system_total_tokens": 122031
+        },
+        "delta_cost_usd": 0.0141987,
+        "cumulative_cost_usd": 0.048271,
+        "basis": "frozen DeepSeek Flash rates applied to the scripted provider's own counters",
+        "cache_basis": {
+          "cache_split": "COMPLETE",
+          "child_cache_split": "UNKNOWN",
+          "pricing_digest": "sha256:9ac617968f995d902359408362e1bf669abf6ea3dc3a7520483121692f6e0dd6",
+          "formula": "cache_hit_input * hit_rate + cache_miss_input * miss_rate + output * output_rate",
+          "estimate": true
+        }
+      },
+      "duration_s": 41.25,
+      "routing": {
+        "declared_execution_mode": "atlas_static_dag",
+        "resolved_runner": "atlas_static_dag",
+        "is_stage_f_runner": true,
+        "cell_runner_injected": false
+      },
+      "checks": [
+        {
+          "check": "cell_passed_audit",
+          "ok": true,
+          "detail": "verdict=PASS"
+        },
+        {
+          "check": "independent_oracle_passed",
+          "ok": true,
+          "detail": "oracle='PASS'"
+        },
+        {
+          "check": "workspace_exported",
+          "ok": true,
+          "detail": "path='D:\\\\Work\\\\AtlasOS\\\\.f2c-scratch\\\\smoke-8\\\\evidence\\\\cells\\\\c03\\\\dag-runs\\\\sf-a2-03\\\\f-p1-connector-migration\\\\r1-eval-1dae5378a68f\\\\workspace'"
+        },
+        {
+          "check": "usage_complete",
+          "ok": true,
+          "detail": "blocks=1 system_total=34285"
+        },
+        {
+          "check": "provider_answered",
+          "ok": true,
+          "detail": "requests=18"
+        },
+        {
+          "check": "three_dag_nodes",
+          "ok": true,
+          "detail": "nodes=3"
+        },
+        {
+          "check": "two_independent_nodes",
+          "ok": true,
+          "detail": "csv and jsonl declare no dependency"
+        },
+        {
+          "check": "integration_node_after_both",
+          "ok": true,
+          "detail": "the sink node is the one with dependencies"
+        },
+        {
+          "check": "independent_pair_overlapped",
+          "ok": true,
+          "detail": "pairs=[['coding_worker:eval-1dae5378a68f-csv', 'coding_worker:eval-1dae5378a68f-jsonl']]"
+        },
+        {
+          "check": "integration_context_recorded",
+          "ok": true,
+          "detail": "peak=2857"
+        },
+        {
+          "check": "implementation_nodes_20_and_integration_40",
+          "ok": true,
+          "detail": "applied={'csv': 20, 'jsonl': 20, 'integrate': 40}"
+        },
+        {
+          "check": "main_metrics_not_applicable",
+          "ok": true,
+          "detail": "no Main exists in a static DAG"
+        },
+        {
+          "check": "shared_budget_guarded",
+          "ok": true,
+          "detail": "limit=1000000"
+        },
+        {
+          "check": "common_integrity_passed",
+          "ok": true,
+          "detail": "verdict='PASS' failed=[] unknown=[]"
+        },
+        {
+          "check": "delivered_success_consistent",
+          "ok": true,
+          "detail": "delivered=True expected=True verdict='PASS' public='NOT_CONFIGURED'"
+        },
+        {
+          "check": "routed_by_production_selection",
+          "ok": true,
+          "detail": "declared='atlas_static_dag' resolved='atlas_static_dag' stage_f=True"
+        }
+      ],
+      "integrity": {
+        "verdict": "PASS",
+        "failed": [],
+        "unknown": [],
+        "checks": [
+          {
+            "check": "run_identity",
+            "status": "PASS",
+            "detail": "cell='f.f-p1-connector-migration.A2.r1' plan='stage-f-p1-compat-smoke' run='eval-1dae5378a68f' expected=None",
+            "affects_verdict": true
+          },
+          {
+            "check": "frozen_fixture",
+            "status": "PASS",
+            "detail": "matches_frozen_seed=True seed_digest='dc5ec2ffc2f25b79f2fcf4e0ddff00e6afe22f2476f5ae694e4b4d976e098fbc' recomputed='dc5ec2ffc2f25b79f2fcf4e0ddff00e6afe22f2476f5ae694e4b4d976e098fbc'",
+            "affects_verdict": true
+          },
+          {
+            "check": "raw_evidence",
+            "status": "PASS",
+            "detail": "result=D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c03\\dag-runs\\sf-a2-03\\f-p1-connector-migration\\r1-eval-1dae5378a68f\\result.json",
+            "affects_verdict": true
+          },
+          {
+            "check": "resource_accounting",
+            "status": "PASS",
+            "detail": "complete",
+            "affects_verdict": true
+          },
+          {
+            "check": "final_export",
+            "status": "PASS",
+            "detail": "path='D:\\\\Work\\\\AtlasOS\\\\.f2c-scratch\\\\smoke-8\\\\evidence\\\\cells\\\\c03\\\\dag-runs\\\\sf-a2-03\\\\f-p1-connector-migration\\\\r1-eval-1dae5378a68f\\\\workspace' recorded='sha256:992fc5efc6e7bd7f900d79b397dc8977cbbedcebc4d7dd23ddaaad702d65aefd' recomputed='sha256:992fc5efc6e7bd7f900d79b397dc8977cbbedcebc4d7dd23ddaaad702d65aefd'",
+            "affects_verdict": true
+          },
+          {
+            "check": "path_policy",
+            "status": "PASS",
+            "detail": "written=9 outside_allowed=[] forbidden=[]",
+            "affects_verdict": true
+          },
+          {
+            "check": "host_separation",
+            "status": "PASS",
+            "detail": "host fixture digest 'dc5ec2ffc2f25b79f2fcf4e0ddff00e6afe22f2476f5ae694e4b4d976e098fbc' vs frozen 'dc5ec2ffc2f25b79f2fcf4e0ddff00e6afe22f2476f5ae694e4b4d976e098fbc'",
+            "affects_verdict": true
+          },
+          {
+            "check": "oracle_binding",
+            "status": "PASS",
+            "detail": "mode='sandbox' sandbox='ffe2ffc6-de48-4071-8f16-e086674bfb10' scored the exported directory; export_files=17",
+            "affects_verdict": true
+          },
+          {
+            "check": "oracle_isolation",
+            "status": "PASS",
+            "detail": "oracle='ffe2ffc6-de48-4071-8f16-e086674bfb10' agent=None agent_destroyed=True (the agent container was destroyed before the oracle's own sandbox existed)",
+            "affects_verdict": true
+          },
+          {
+            "check": "cleanup",
+            "status": "PASS",
+            "detail": "oracle_cleanup=None agent_destroyed=True",
+            "affects_verdict": true
+          },
+          {
+            "check": "failure_measurable",
+            "status": "PASS",
+            "detail": "agent_success=True kind='TASK_SUCCESS'",
+            "affects_verdict": true
+          },
+          {
+            "check": "atlas_ownership_enforcement",
+            "status": "NOT_APPLICABLE",
+            "detail": "this arm runs no Atlas ownership mechanism; the static DAG's concurrent write sets are checked by the plan, which is a planning property",
+            "affects_verdict": false
+          },
+          {
+            "check": "atlas_delegation_plane",
+            "status": "NOT_APPLICABLE",
+            "detail": "no delegation plane exists on this arm",
+            "affects_verdict": false
+          }
+        ],
+        "workspace_changes": {
+          "changed": [
+            "ingest/batching.py",
+            "ingest/checkpoint.py",
+            "ingest/columns.py",
+            "ingest/csv_connector.py",
+            "ingest/jsonl_connector.py",
+            "ingest/paths.py",
+            "ingest/pipeline.py",
+            "ingest/registry.py",
+            "ingest/report.py"
+          ],
+          "added": [],
+          "removed": []
+        },
+        "run_dir": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c03\\dag-runs\\sf-a2-03\\f-p1-connector-migration\\r1-eval-1dae5378a68f",
+        "basis": "the eleven common checks; architecture-specific rows never cancel one"
+      },
+      "requests": {
+        "count": 18,
+        "per_agent": [
+          "eval-1dae5378a68f-csv",
+          "eval-1dae5378a68f-integrate",
+          "eval-1dae5378a68f-jsonl"
+        ]
+      }
+    },
+    {
+      "arm_id": "A3",
+      "cell_id": "f.f-p1-connector-migration.A3.r1",
+      "task_id": "f-p1-connector-migration",
+      "execution_mode": "atlas_dynamic",
+      "execution_entry": "experiments.stage_f.runners.main_driven_cell_runner -> atlasos.app.main_driven.run_goal (delegation enabled, DelegateTasksTool -> DelegationService)",
+      "effective_config": {
+        "max_turns": 40,
+        "worker_max_turns": 20,
+        "integration_max_turns": null,
+        "token_budget": 1000000,
+        "delegation": {
+          "enabled": true,
+          "tools_visible": true,
+          "limits": {
+            "max_parallel_children": 2,
+            "max_children_per_call": 2,
+            "max_delegation_rounds": 3,
+            "child_max_turns": 20,
+            "result_preview_chars": 900
+          }
+        },
+        "worker_profiles": [
+          "research_worker",
+          "coding_worker"
+        ],
+        "worker_exposure": "card",
+        "provider": "scripted (deterministic, no model call)",
+        "budget_mode": "guarded"
+      },
+      "provider": {
+        "model": "scripted-stage-f",
+        "scripts": {
+          "a3-csv-unit": 4,
+          "a3-jsonl-unit": 4,
+          "a3-main": 9
+        },
+        "markers": {
+          "a0-main": "You are the only worker on this task",
+          "a1-main": "The ingest layer is moving to the frozen v2 connector contra",
+          "a2-csv": "[YOUR ASSIGNMENT — worker csv]",
+          "a2-integrate": "[YOUR ASSIGNMENT — worker integrate]",
+          "a2-jsonl": "[YOUR ASSIGNMENT — worker jsonl]",
+          "a3-main": "The ingest layer is moving to the frozen v2 connector contra"
+        },
+        "requests": [
+          {
+            "index": 43,
+            "script": "a3-main",
+            "tool": "delegate_tasks",
+            "prompt_chars": 440,
+            "prompt_tokens": 110,
+            "completion_tokens": 635,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 1.878,
+            "trusted_task_id": "bplus-c04-main",
+            "trusted_worker_id": "bplus-c04-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 44,
+            "script": "a3-csv-unit",
+            "tool": "file_write",
+            "prompt_chars": 885,
+            "prompt_tokens": 222,
+            "completion_tokens": 568,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.154,
+            "trusted_task_id": "bplus-c04-main:r1:csv-unit",
+            "trusted_worker_id": "bplus-c04-main:r1:csv-unit",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 45,
+            "script": "a3-jsonl-unit",
+            "tool": "file_write",
+            "prompt_chars": 832,
+            "prompt_tokens": 208,
+            "completion_tokens": 227,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.105,
+            "trusted_task_id": "bplus-c04-main:r1:jsonl-unit",
+            "trusted_worker_id": "bplus-c04-main:r1:jsonl-unit",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 46,
+            "script": "a3-csv-unit",
+            "tool": "file_write",
+            "prompt_chars": 3157,
+            "prompt_tokens": 790,
+            "completion_tokens": 645,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.081,
+            "trusted_task_id": "bplus-c04-main:r1:csv-unit",
+            "trusted_worker_id": "bplus-c04-main:r1:csv-unit",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 47,
+            "script": "a3-jsonl-unit",
+            "tool": "file_write",
+            "prompt_chars": 1740,
+            "prompt_tokens": 435,
+            "completion_tokens": 643,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.084,
+            "trusted_task_id": "bplus-c04-main:r1:jsonl-unit",
+            "trusted_worker_id": "bplus-c04-main:r1:jsonl-unit",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 48,
+            "script": "a3-csv-unit",
+            "tool": "list_files",
+            "prompt_chars": 5736,
+            "prompt_tokens": 1434,
+            "completion_tokens": 4,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.163,
+            "trusted_task_id": "bplus-c04-main:r1:csv-unit",
+            "trusted_worker_id": "bplus-c04-main:r1:csv-unit",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 49,
+            "script": "a3-jsonl-unit",
+            "tool": "list_files",
+            "prompt_chars": 4313,
+            "prompt_tokens": 1079,
+            "completion_tokens": 4,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.114,
+            "trusted_task_id": "bplus-c04-main:r1:jsonl-unit",
+            "trusted_worker_id": "bplus-c04-main:r1:jsonl-unit",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 50,
+            "script": "a3-csv-unit",
+            "tool": "bash",
+            "prompt_chars": 5751,
+            "prompt_tokens": 1438,
+            "completion_tokens": 15,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.124,
+            "trusted_task_id": "bplus-c04-main:r1:csv-unit",
+            "trusted_worker_id": "bplus-c04-main:r1:csv-unit",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 51,
+            "script": "a3-csv-unit",
+            "tool": null,
+            "prompt_chars": 5813,
+            "prompt_tokens": 1454,
+            "completion_tokens": 7,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.09,
+            "trusted_task_id": "bplus-c04-main:r1:csv-unit",
+            "trusted_worker_id": "bplus-c04-main:r1:csv-unit",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 52,
+            "script": "a3-jsonl-unit",
+            "tool": "bash",
+            "prompt_chars": 4328,
+            "prompt_tokens": 1082,
+            "completion_tokens": 15,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.126,
+            "trusted_task_id": "bplus-c04-main:r1:jsonl-unit",
+            "trusted_worker_id": "bplus-c04-main:r1:jsonl-unit",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 53,
+            "script": "a3-jsonl-unit",
+            "tool": null,
+            "prompt_chars": 4390,
+            "prompt_tokens": 1098,
+            "completion_tokens": 7,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.077,
+            "trusted_task_id": "bplus-c04-main:r1:jsonl-unit",
+            "trusted_worker_id": "bplus-c04-main:r1:jsonl-unit",
+            "trusted_profile_id": "coding_worker",
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 54,
+            "script": "a3-main",
+            "tool": "file_write",
+            "prompt_chars": 2981,
+            "prompt_tokens": 746,
+            "completion_tokens": 476,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.162,
+            "trusted_task_id": "bplus-c04-main",
+            "trusted_worker_id": "bplus-c04-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 55,
+            "script": "a3-main",
+            "tool": "file_write",
+            "prompt_chars": 4884,
+            "prompt_tokens": 1221,
+            "completion_tokens": 882,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.107,
+            "trusted_task_id": "bplus-c04-main",
+            "trusted_worker_id": "bplus-c04-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 56,
+            "script": "a3-main",
+            "tool": "file_write",
+            "prompt_chars": 8414,
+            "prompt_tokens": 2104,
+            "completion_tokens": 189,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.128,
+            "trusted_task_id": "bplus-c04-main",
+            "trusted_worker_id": "bplus-c04-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 57,
+            "script": "a3-main",
+            "tool": "file_write",
+            "prompt_chars": 9170,
+            "prompt_tokens": 2293,
+            "completion_tokens": 486,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.175,
+            "trusted_task_id": "bplus-c04-main",
+            "trusted_worker_id": "bplus-c04-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 58,
+            "script": "a3-main",
+            "tool": "file_write",
+            "prompt_chars": 11113,
+            "prompt_tokens": 2779,
+            "completion_tokens": 154,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.163,
+            "trusted_task_id": "bplus-c04-main",
+            "trusted_worker_id": "bplus-c04-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 59,
+            "script": "a3-main",
+            "tool": "list_files",
+            "prompt_chars": 11730,
+            "prompt_tokens": 2933,
+            "completion_tokens": 4,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.18,
+            "trusted_task_id": "bplus-c04-main",
+            "trusted_worker_id": "bplus-c04-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 60,
+            "script": "a3-main",
+            "tool": "bash",
+            "prompt_chars": 11745,
+            "prompt_tokens": 2937,
+            "completion_tokens": 15,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.165,
+            "trusted_task_id": "bplus-c04-main",
+            "trusted_worker_id": "bplus-c04-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 61,
+            "script": "a3-main",
+            "tool": "run_public_tests",
+            "prompt_chars": 11807,
+            "prompt_tokens": 2952,
+            "completion_tokens": 16,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.197,
+            "trusted_task_id": "bplus-c04-main",
+            "trusted_worker_id": "bplus-c04-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c04"
+          },
+          {
+            "index": 62,
+            "script": "a3-main",
+            "tool": null,
+            "prompt_chars": 11872,
+            "prompt_tokens": 2968,
+            "completion_tokens": 7,
+            "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+            "latency_ms": 0.158,
+            "trusted_task_id": "bplus-c04-main",
+            "trusted_worker_id": "bplus-c04-main-worker",
+            "trusted_profile_id": null,
+            "trusted_run_id": "bplus-c04"
+          }
+        ],
+        "token_estimate": "chars/4 (scripted provider estimate, not a billed count)",
+        "cache_split": "structural zero: this provider has no prompt cache",
+        "scope": "the rows this arm's own scripts answered"
+      },
+      "container": {
+        "agent": {
+          "provider": "opensandbox",
+          "provider_is_real": true,
+          "capabilities": {
+            "provider": "opensandbox",
+            "contract_version": "1.0",
+            "isolation": "container",
+            "networking": "allowlist",
+            "persistent_filesystem": true,
+            "snapshots": false,
+            "command_streaming": false,
+            "cancellation": true,
+            "file_transfer": true,
+            "evidence": true,
+            "limitations": [
+              "Docker container isolation; actual strength depends on the local OpenSandbox and Docker runtime configuration.",
+              "Network-none enforcement depends on the OpenSandbox egress sidecar; Atlas verifies it with an empirical egress probe.",
+              "Point-in-time snapshots are not exposed through this adapter.",
+              "Verified provider-instance reattachment is explicit; automatic cross-process recovery and ownership locking are not implemented."
+            ]
+          },
+          "capabilities_digest": "sha256:960f33a3888ca1d5690d2aed2f9c2dd0f1065203d1bcaf37a197ef405dfc8a7b",
+          "binding_id": "4320e6bc6f92684404f4eb8ebc0e34da79936c0bec39bc20c94285570541ff3b",
+          "sandbox_id": "42b7627e-1375-43e2-9e85-63f3b2eca05a",
+          "binding_state": "READY",
+          "workspace_root": "/workspace/project",
+          "network_probe": "PASS",
+          "host_separation": {
+            "host_only_visible": false,
+            "sandbox_only_visible_on_host": false,
+            "sandbox_only_read_back": true
+          },
+          "provision_commands": 4,
+          "provision_uploads": 1,
+          "created": true,
+          "destroyed": true,
+          "retained": false,
+          "patch_digest": "sha256:10cd7d5c046e94c217f98851d8a51af489aa9ebbcf76856d50185d6df49ed9d3",
+          "patch_changed_files": 9,
+          "export_digest": "sha256:8602ef084e395e1bdce8ae7888aaff90ed82a9f3f270e06ff189c6045edb29c2",
+          "export_files": 17,
+          "export_size_bytes": 71680,
+          "check_runs": 1,
+          "tool_error_mode": "corrected",
+          "error": null
+        },
+        "oracle": {
+          "sandbox_id": "1791ad98-7d81-4043-bf1b-c83efa254f84",
+          "mode": "sandbox",
+          "cleanup_failure": null
+        },
+        "created_and_destroyed": {
+          "sandbox_id": "42b7627e-1375-43e2-9e85-63f3b2eca05a",
+          "created": true,
+          "destroyed": true,
+          "provider": "opensandbox",
+          "network": null,
+          "image": null
+        }
+      },
+      "raw_result": {
+        "file": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c04\\agent\\bplus-c04\\session.json",
+        "basename": "session.json",
+        "found": true,
+        "bytes": 30586,
+        "digest": "sha256:sha256:b70bf248a6c3a0e934a268df569b5cb0ed0dc0b0b29d36bd771e0e936ea948a6"
+      },
+      "workspace_export": {
+        "path": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c04\\agent\\bplus-c04\\workspace",
+        "patch_digest": null,
+        "analysis_export": {
+          "patch_path": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c04\\agent\\bplus-c04\\workspace.patch",
+          "patch_digest": "sha256:10cd7d5c046e94c217f98851d8a51af489aa9ebbcf76856d50185d6df49ed9d3",
+          "patch_changed_files": 9,
+          "workspace_path": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c04\\agent\\bplus-c04\\workspace",
+          "workspace_digest": "sha256:8602ef084e395e1bdce8ae7888aaff90ed82a9f3f270e06ff189c6045edb29c2",
+          "workspace_files": 17,
+          "workspace_size_bytes": 71680,
+          "directory_digest": "sha256:992fc5efc6e7bd7f900d79b397dc8977cbbedcebc4d7dd23ddaaad702d65aefd",
+          "directory_files": 17,
+          "directory_digest_source": "host, computed from the extracted export directory",
+          "archive_digest_verifiable": false,
+          "archive_digest_source": "producer (GoalSandbox export.archive_digest, sha256 of the transferred archive); the archive bytes are not retained, so this value is recorded, not re-derived"
+        }
+      },
+      "oracle": {
+        "status": "PASS",
+        "passed": true,
+        "record": {
+          "status": "PASS",
+          "kind": "HIDDEN_TESTS_PASSED",
+          "passed": true,
+          "environment_failure": false,
+          "cleanup_failure": null,
+          "execution_mode": "sandbox",
+          "sandbox_id": "1791ad98-7d81-4043-bf1b-c83efa254f84",
+          "returncode": 0,
+          "timings_ms": {
+            "creation_ms": 2579.653,
+            "upload_ms": 916.506,
+            "execution_ms": 1382.596,
+            "cleanup_ms": 784.686,
+            "total_ms": 5666.959
+          },
+          "image": "atlas-uat-python:3.12",
+          "workspace_files": 17,
+          "hidden_files_in_workspace": [],
+          "stderr_excerpt": "",
+          "source": "experiments.evaluation.sandboxed_oracle::run_hidden_tests_in_sandbox",
+          "fixture_after_run": "9f21c5bf890a0d1a8d0297db283e6910887f928a532df8ceb0985bccd505cfd4"
+        },
+        "sandbox_id": "1791ad98-7d81-4043-bf1b-c83efa254f84"
+      },
+      "normalized": {
+        "usage": {
+          "main": {
+            "prompt_tokens": 21043,
+            "completion_tokens": 2864,
+            "cache_hit_tokens": 0,
+            "cache_miss_tokens": 21043
+          },
+          "children": {
+            "prompt_tokens": 9240,
+            "completion_tokens": 2135,
+            "cache_hit_tokens": 0,
+            "cache_miss_tokens": 9240
+          },
+          "system_total_tokens": 35282,
+          "requests": {
+            "main": 10,
+            "children": "UNKNOWN",
+            "total": null
+          },
+          "requested_model": "deepseek-chat",
+          "returned_model": "UNKNOWN",
+          "accounting": "provider-reported per request (Atlas UsageAttributionHook)",
+          "budget": {
+            "limit_tokens": 1000000,
+            "used_tokens": 35282,
+            "stop_reason": null,
+            "admission_rejections": 0,
+            "enforcement": "pre_admission_guard"
+          }
+        },
+        "context": {
+          "primary_agent_peak_context": 2968,
+          "primary_agent_cumulative_input": 21043,
+          "main_peak_context": 2968,
+          "main_cumulative_input": 21043,
+          "integration_node_context": "NOT_APPLICABLE",
+          "system_max_agent_context": "UNKNOWN",
+          "per_request_input_tokens": [
+            110,
+            746,
+            1221,
+            2104,
+            2293,
+            2779,
+            2933,
+            2937,
+            2952,
+            2968
+          ],
+          "per_agent_peak_context_tokens": {
+            "bplus-c04-main": 2968,
+            "bplus-c04-main:r1:csv-unit": "UNKNOWN",
+            "bplus-c04-main:r1:jsonl-unit": "UNKNOWN"
+          },
+          "agent_context_census": {
+            "peaks": {
+              "bplus-c04-main": 2968,
+              "bplus-c04-main:r1:csv-unit": "UNKNOWN",
+              "bplus-c04-main:r1:jsonl-unit": "UNKNOWN"
+            },
+            "complete": false,
+            "missing_agents": [
+              "bplus-c04-main:r1:csv-unit",
+              "bplus-c04-main:r1:jsonl-unit"
+            ],
+            "system_max_agent_context": "UNKNOWN",
+            "basis": "at least one agent's peak context was not observed"
+          }
+        },
+        "correctness": {
+          "agent_success": true,
+          "primary_agent_completion": "success",
+          "static_acceptance": "PASS",
+          "public_test": "PASS",
+          "independent_oracle": {
+            "status": "PASS",
+            "passed": true
+          },
+          "execution_integrity": "PASS",
+          "delivered_success": true,
+          "failure_kind": null,
+          "atlas_execution_records": "PASS"
+        },
+        "delegation": {
+          "natural_proposal": true,
+          "proposal_count": 1,
+          "proposals": [
+            {
+              "task_id": "bplus-c04-main",
+              "input": {
+                "reason": "two independent connectors with disjoint write scopes; the shared batching, checkpoint, registry, pipeline and report surface stays in the Main",
+                "tasks": [
+                  {
+                    "background": "The project is at /workspace/project and `docs/INTERFACE.md` is frozen. Edit only `ingest/columns.py`, `ingest/csv_connector.py`; the public suite is `test_public.py`.",
+                    "key": "csv-unit",
+                    "objective": "[YOUR ASSIGNMENT — worker csv]\nYou own the CSV half of the v2 connector migration: `ingest/csv_connector.py` and `ingest/columns.py`.\n\nOBJECTIVE: implement header projection (trimmed, lower-cased, duplicate/unknown/missing cells rejected), quoted cells with `\"\"` escapes and unbalanced-quote rejection, per-row cell-count validation, required/optional field rules, strict conversion through the frozen `ingest.values.convert`, the data-row cursor and the blank-line skip count. The exact rules are in `docs/INTERFACE.md`.\n\nOWNED FILES: `ingest/columns.py` and `ingest/csv_connector.py`. The JSONL connector and the shared pipeline belong to the other workers; read them, do not edit them. `ingest/values.py` is frozen.\n\nDEFINITION OF DONE: `python -m pytest -q test_public.py` passes for the CSV checks, no module is left half-migrated, and you report what you ran and what it printed.",
+                    "profile_id": "coding_worker",
+                    "write_paths": [
+                      "ingest/columns.py",
+                      "ingest/csv_connector.py"
+                    ]
+                  },
+                  {
+                    "background": "The project is at /workspace/project and `docs/INTERFACE.md` is frozen. Edit only `ingest/paths.py`, `ingest/jsonl_connector.py`; the public suite is `test_public.py`.",
+                    "key": "jsonl-unit",
+                    "objective": "[YOUR ASSIGNMENT — worker jsonl]\nYou own the JSONL half of the v2 connector migration: `ingest/jsonl_connector.py` and `ingest/paths.py`.\n\nOBJECTIVE: implement one-object-per-line parsing, blank-line skipping, the dotted `mapping` resolution (with a non-object intermediate rejected), required/optional field rules, strict conversion through the frozen `ingest.values.convert`, mapping validation (a mapping may only name schema fields) and the line cursor. The exact rules are in `docs/INTERFACE.md`.\n\nOWNED FILES: `ingest/paths.py` and `ingest/jsonl_connector.py`. The CSV connector and the shared pipeline belong to the other workers; read them, do not edit them. `ingest/values.py` is frozen.\n\nDEFINITION OF DONE: `python -m pytest -q test_public.py` passes for the JSONL checks, and you report what you ran and what it printed.",
+                    "profile_id": "coding_worker",
+                    "write_paths": [
+                      "ingest/paths.py",
+                      "ingest/jsonl_connector.py"
+                    ]
+                  }
+                ]
+              },
+              "block_type": "tool_use",
+              "source": "tool_conversations.json"
+            }
+          ],
+          "rounds": 1,
+          "batches": [
+            {
+              "round": 1,
+              "route": "delegate_parallel",
+              "reason_codes": [
+                "DELEGATION_ADMITTED"
+              ],
+              "blocked_gates": [],
+              "children": [
+                {
+                  "key": "csv-unit",
+                  "worker_id": "bplus-c04-main:r1:csv-unit",
+                  "status": "completed",
+                  "success": true,
+                  "stop_reason": "success",
+                  "turns": 5,
+                  "tool_calls": 4,
+                  "prompt_tokens": 5338,
+                  "completion_tokens": 1239
+                },
+                {
+                  "key": "jsonl-unit",
+                  "worker_id": "bplus-c04-main:r1:jsonl-unit",
+                  "status": "completed",
+                  "success": true,
+                  "stop_reason": "success",
+                  "turns": 5,
+                  "tool_calls": 4,
+                  "prompt_tokens": 3902,
+                  "completion_tokens": 896
+                }
+              ],
+              "max_observed_concurrency": 2
+            }
+          ]
+        },
+        "handoff": {
+          "preview_delivered": [
+            {
+              "round": 1,
+              "result_chars": [
+                25,
+                25
+              ]
+            }
+          ],
+          "full_reference_read": 3,
+          "read_metrics": {
+            "read_calls": 0,
+            "read_success": 0,
+            "read_denied": 0
+          }
+        },
+        "workers": null,
+        "adapter_problems": []
+      },
+      "audit": {
+        "verdict": "PASS",
+        "checks": [
+          {
+            "check": "evidence_schema",
+            "ok": true,
+            "detail": ""
+          },
+          {
+            "check": "execution_integrity",
+            "ok": true,
+            "detail": "verdict='PASS' failed=[] unknown=[]"
+          },
+          {
+            "check": "identity_matches_plan",
+            "ok": true,
+            "detail": "cell='f.f-p1-connector-migration.A3.r1' plan='stage-f-p1-compat-smoke'"
+          },
+          {
+            "check": "attribution_matches_arm",
+            "ok": true,
+            "detail": "attribution='main_child'"
+          },
+          {
+            "check": "oracle_ran",
+            "ok": true,
+            "detail": "oracle='PASS'"
+          },
+          {
+            "check": "oracle_environment",
+            "ok": true,
+            "detail": "oracle status='PASS'"
+          },
+          {
+            "check": "artifact_exported",
+            "ok": true,
+            "detail": "workspace_path='D:\\\\Work\\\\AtlasOS\\\\.f2c-scratch\\\\smoke-8\\\\evidence\\\\cells\\\\c04\\\\agent\\\\bplus-c04\\\\workspace'"
+          },
+          {
+            "check": "usage_complete",
+            "ok": true,
+            "detail": "complete"
+          }
+        ],
+        "stops": [],
+        "agent_success": true,
+        "public_test_status": "PASS",
+        "public_test_runs": 1,
+        "execution_integrity": "PASS",
+        "delivered_success": true,
+        "oracle_status": "PASS",
+        "cost_basis": {
+          "cache_split": "COMPLETE",
+          "child_cache_split": "COMPLETE",
+          "pricing_digest": "sha256:9ac617968f995d902359408362e1bf669abf6ea3dc3a7520483121692f6e0dd6",
+          "formula": "cache_hit_input * hit_rate + cache_miss_input * miss_rate + output * output_rate",
+          "estimate": true
+        }
+      },
+      "settlement": {
+        "usage_fields": {
+          "main_cumulative_input_tokens": 100180,
+          "main_completion_tokens": 11473,
+          "child_total_prompt_tokens": 39177,
+          "child_completion_tokens": 6483,
+          "system_total_tokens": 157313
+        },
+        "delta_cost_usd": 0.0150837,
+        "cumulative_cost_usd": 0.063355,
+        "basis": "frozen DeepSeek Flash rates applied to the scripted provider's own counters",
+        "cache_basis": {
+          "cache_split": "COMPLETE",
+          "child_cache_split": "COMPLETE",
+          "pricing_digest": "sha256:9ac617968f995d902359408362e1bf669abf6ea3dc3a7520483121692f6e0dd6",
+          "formula": "cache_hit_input * hit_rate + cache_miss_input * miss_rate + output * output_rate",
+          "estimate": true
+        }
+      },
+      "duration_s": 39.39100000000326,
+      "routing": {
+        "declared_execution_mode": "atlas_dynamic",
+        "resolved_runner": "main_driven",
+        "is_stage_f_runner": true,
+        "cell_runner_injected": false
+      },
+      "checks": [
+        {
+          "check": "cell_passed_audit",
+          "ok": true,
+          "detail": "verdict=PASS"
+        },
+        {
+          "check": "independent_oracle_passed",
+          "ok": true,
+          "detail": "oracle='PASS'"
+        },
+        {
+          "check": "workspace_exported",
+          "ok": true,
+          "detail": "path='D:\\\\Work\\\\AtlasOS\\\\.f2c-scratch\\\\smoke-8\\\\evidence\\\\cells\\\\c04\\\\agent\\\\bplus-c04\\\\workspace'"
+        },
+        {
+          "check": "usage_complete",
+          "ok": true,
+          "detail": "blocks=2 system_total=35282"
+        },
+        {
+          "check": "provider_answered",
+          "ok": true,
+          "detail": "requests=20"
+        },
+        {
+          "check": "main_turn_cap_is_40",
+          "ok": true,
+          "detail": "max_turns=40"
+        },
+        {
+          "check": "shared_budget_is_one_million",
+          "ok": true,
+          "detail": "token_budget=1000000"
+        },
+        {
+          "check": "delegation_switch_is_the_arms",
+          "ok": true,
+          "detail": "enabled=True"
+        },
+        {
+          "check": "external_oracle_contract",
+          "ok": true,
+          "detail": "oracle_mode='EXTERNAL_SANDBOX_ORACLE'"
+        },
+        {
+          "check": "proposal_recorded",
+          "ok": true,
+          "detail": "proposals=1"
+        },
+        {
+          "check": "two_children_admitted",
+          "ok": true,
+          "detail": "children=['csv-unit', 'jsonl-unit']"
+        },
+        {
+          "check": "children_overlapped",
+          "ok": true,
+          "detail": "max_concurrency=[2]"
+        },
+        {
+          "check": "system_max_context_from_all_agents",
+          "ok": true,
+          "detail": "agents=['bplus-c04-main', 'bplus-c04-main:r1:csv-unit', 'bplus-c04-main:r1:jsonl-unit']"
+        },
+        {
+          "check": "child_usage_attributed",
+          "ok": true,
+          "detail": "child_prompt=9240"
+        },
+        {
+          "check": "common_integrity_passed",
+          "ok": true,
+          "detail": "verdict='PASS' failed=[] unknown=[]"
+        },
+        {
+          "check": "delivered_success_consistent",
+          "ok": true,
+          "detail": "delivered=True expected=True verdict='PASS' public='PASS'"
+        },
+        {
+          "check": "routed_by_production_selection",
+          "ok": true,
+          "detail": "declared='atlas_dynamic' resolved='main_driven' stage_f=True"
+        }
+      ],
+      "integrity": {
+        "verdict": "PASS",
+        "failed": [],
+        "unknown": [],
+        "checks": [
+          {
+            "check": "run_identity",
+            "status": "PASS",
+            "detail": "cell='f.f-p1-connector-migration.A3.r1' plan='stage-f-p1-compat-smoke' run='bplus-c04' expected='bplus-c04'",
+            "affects_verdict": true
+          },
+          {
+            "check": "frozen_fixture",
+            "status": "PASS",
+            "detail": "matches_frozen_seed=True seed_digest='dc5ec2ffc2f25b79f2fcf4e0ddff00e6afe22f2476f5ae694e4b4d976e098fbc' recomputed='dc5ec2ffc2f25b79f2fcf4e0ddff00e6afe22f2476f5ae694e4b4d976e098fbc'",
+            "affects_verdict": true
+          },
+          {
+            "check": "raw_evidence",
+            "status": "PASS",
+            "detail": "result=D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c04\\agent\\bplus-c04\\session.json",
+            "affects_verdict": true
+          },
+          {
+            "check": "resource_accounting",
+            "status": "PASS",
+            "detail": "complete",
+            "affects_verdict": true
+          },
+          {
+            "check": "final_export",
+            "status": "PASS",
+            "detail": "path='D:\\\\Work\\\\AtlasOS\\\\.f2c-scratch\\\\smoke-8\\\\evidence\\\\cells\\\\c04\\\\agent\\\\bplus-c04\\\\workspace' recorded='sha256:992fc5efc6e7bd7f900d79b397dc8977cbbedcebc4d7dd23ddaaad702d65aefd' recomputed='sha256:992fc5efc6e7bd7f900d79b397dc8977cbbedcebc4d7dd23ddaaad702d65aefd'",
+            "affects_verdict": true
+          },
+          {
+            "check": "path_policy",
+            "status": "PASS",
+            "detail": "written=9 outside_allowed=[] forbidden=[]",
+            "affects_verdict": true
+          },
+          {
+            "check": "host_separation",
+            "status": "PASS",
+            "detail": "host fixture digest 'dc5ec2ffc2f25b79f2fcf4e0ddff00e6afe22f2476f5ae694e4b4d976e098fbc' vs frozen 'dc5ec2ffc2f25b79f2fcf4e0ddff00e6afe22f2476f5ae694e4b4d976e098fbc'",
+            "affects_verdict": true
+          },
+          {
+            "check": "oracle_binding",
+            "status": "PASS",
+            "detail": "mode='sandbox' sandbox='1791ad98-7d81-4043-bf1b-c83efa254f84' scored_files=17 export_files=17",
+            "affects_verdict": true
+          },
+          {
+            "check": "oracle_isolation",
+            "status": "PASS",
+            "detail": "oracle='1791ad98-7d81-4043-bf1b-c83efa254f84' agent='42b7627e-1375-43e2-9e85-63f3b2eca05a' agent_destroyed=True (two recorded sandbox ids)",
+            "affects_verdict": true
+          },
+          {
+            "check": "cleanup",
+            "status": "PASS",
+            "detail": "oracle_cleanup=None agent_destroyed=True",
+            "affects_verdict": true
+          },
+          {
+            "check": "failure_measurable",
+            "status": "PASS",
+            "detail": "agent_success=True kind=None",
+            "affects_verdict": true
+          },
+          {
+            "check": "atlas_ownership_enforcement",
+            "status": "UNKNOWN",
+            "detail": "reported by the goal runtime's session, not by the common gate",
+            "affects_verdict": false
+          },
+          {
+            "check": "atlas_delegation_plane",
+            "status": "UNKNOWN",
+            "detail": "reported under delegation evidence",
+            "affects_verdict": false
+          }
+        ],
+        "workspace_changes": {
+          "changed": [
+            "ingest/batching.py",
+            "ingest/checkpoint.py",
+            "ingest/columns.py",
+            "ingest/csv_connector.py",
+            "ingest/jsonl_connector.py",
+            "ingest/paths.py",
+            "ingest/pipeline.py",
+            "ingest/registry.py",
+            "ingest/report.py"
+          ],
+          "added": [],
+          "removed": []
+        },
+        "run_dir": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8\\evidence\\cells\\c04\\agent\\bplus-c04",
+        "basis": "the eleven common checks; architecture-specific rows never cancel one"
+      },
+      "requests": {
+        "count": 20,
+        "per_agent": [
+          "bplus-c04-main",
+          "bplus-c04-main:r1:csv-unit",
+          "bplus-c04-main:r1:jsonl-unit"
+        ]
+      }
+    }
+  ],
+  "counts": {
+    "scripted_requests": 63,
+    "external_model_requests": 0,
+    "production_claims_consumed": 0
+  },
+  "problems": [],
+  "ok": true,
+  "status": "STAGE_F_P1_FOUR_ARM_SMOKE_PASS",
+  "duration_s": 149.639,
+  "scratch_root": "D:\\Work\\AtlasOS\\.f2c-scratch\\smoke-8",
+  "skill": "compatibility confirmation only; no cell here enters the 96-cell matrix"
+}

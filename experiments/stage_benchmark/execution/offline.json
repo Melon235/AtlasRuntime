@@ -1,0 +1,150 @@
+{
+  "case_names": [
+    "direct_pass",
+    "delegated_two_children",
+    "router_direct",
+    "worker_failure",
+    "handoff_missing",
+    "budget_exhaustion",
+    "tool_denial",
+    "oracle_fail",
+    "provider_exception",
+    "sandbox_lost",
+    "collector_crash",
+    "router_direct_recovery",
+    "child_failure_recovery",
+    "child_failure_goal_fail",
+    "provider_success_host_oracle_fail",
+    "oracle_disagreement",
+    "host_oracle_missing",
+    "direct_no_router_gap",
+    "duplicate_cell_start",
+    "concurrent_claim",
+    "evidence_recovery",
+    "incomplete_evidence_rejected",
+    "prompt_arm_injection"
+  ],
+  "cases": [
+    {
+      "detail": "expected=none got=none ",
+      "name": "direct_pass",
+      "ok": true
+    },
+    {
+      "detail": "expected=none got=none ",
+      "name": "delegated_two_children",
+      "ok": true
+    },
+    {
+      "detail": "expected=none got=none ",
+      "name": "router_direct",
+      "ok": true
+    },
+    {
+      "detail": "expected=none got=none ",
+      "name": "worker_failure",
+      "ok": true
+    },
+    {
+      "detail": "expected=none got=none ",
+      "name": "handoff_missing",
+      "ok": true
+    },
+    {
+      "detail": "expected=budget_exhaustion got=budget_exhaustion ",
+      "name": "budget_exhaustion",
+      "ok": true
+    },
+    {
+      "detail": "expected=none got=none ",
+      "name": "tool_denial",
+      "ok": true
+    },
+    {
+      "detail": "expected=oracle_failed got=oracle_failed ",
+      "name": "oracle_fail",
+      "ok": true
+    },
+    {
+      "detail": "expected=provider_exception got=provider_exception RuntimeError: provider transport failed",
+      "name": "provider_exception",
+      "ok": true
+    },
+    {
+      "detail": "expected=sandbox_creation got=sandbox_creation RuntimeError: sandbox lost during tool execution",
+      "name": "sandbox_lost",
+      "ok": true
+    },
+    {
+      "detail": "expected=collector_failure got=collector_failure FileNotFoundError: [Errno 2] No such file or directory: 'D:\\\\Work\\\\AtlasRuntime-scratch\\\\s05z-offline\\\\offline\\\\collector_crash\\\\evidence\\\\retrygate.P2.r1\\\\r1\\\\evidence\\\\session.json'",
+      "name": "collector_crash",
+      "ok": true
+    },
+    {
+      "detail": "expected=none got=none ",
+      "name": "router_direct_recovery",
+      "ok": true
+    },
+    {
+      "detail": "expected=none got=none ",
+      "name": "child_failure_recovery",
+      "ok": true
+    },
+    {
+      "detail": "expected=oracle_failed got=oracle_failed ",
+      "name": "child_failure_goal_fail",
+      "ok": true
+    },
+    {
+      "detail": "expected=oracle_failed got=oracle_failed ",
+      "name": "provider_success_host_oracle_fail",
+      "ok": true
+    },
+    {
+      "detail": "expected=oracle_failed got=oracle_failed ",
+      "name": "oracle_disagreement",
+      "ok": true
+    },
+    {
+      "detail": "expected=goal_unknown got=goal_unknown ",
+      "name": "host_oracle_missing",
+      "ok": true
+    },
+    {
+      "detail": "tool_state.json; workers.json; PRIVATE_PAYLOAD_NOTICE.txt; transcript proposes 3 actions, the conversations hold 2 (main 2 + children 0)",
+      "name": "direct_no_router_gap",
+      "ok": true
+    },
+    {
+      "detail": "D:\\Work\\AtlasRuntime-scratch\\s05z-offline\\offline\\duplicate\\evidence\\cascade.P2.r1\\r1\\attempts\\attempt-1.json",
+      "name": "duplicate_cell_start",
+      "ok": true
+    },
+    {
+      "detail": "['refused', 'refused', 'refused', 'refused', 'refused', 'refused', 'refused', 'won']",
+      "name": "concurrent_claim",
+      "ok": true
+    },
+    {
+      "detail": "None",
+      "name": "evidence_recovery",
+      "ok": true
+    },
+    {
+      "detail": "None",
+      "name": "incomplete_evidence_rejected",
+      "ok": true
+    },
+    {
+      "detail": "P1:main-v1.0:sha256:7e6fd829e51e0; P2:main-v2.0-rc1:sha256:2bb50b09fb92a; P3:main-v2.1-rc1:sha256:4147f19cab445",
+      "name": "prompt_arm_injection",
+      "ok": true
+    }
+  ],
+  "coverage": true,
+  "generated_at": "2026-11-24T05:38:51.536560+00:00",
+  "network_calls": 0,
+  "passed": true,
+  "provider": "fake",
+  "status": "READY"
+}

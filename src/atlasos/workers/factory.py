@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from anycode.identity.context import ExecutionContext
 from anycode.types import AgentConfig
 
+from atlasos.context.renderer import PromptLayout
 from atlasos.workers.catalog import WorkerCatalog
 from atlasos.workers.models import (
     WorkerAssignment,
@@ -21,7 +22,11 @@ from atlasos.workers.models import (
     WorkerTaskContext,
     safe_parent_attributes,
 )
-from atlasos.workers.renderer import render_worker_context, render_worker_context_hash
+from atlasos.workers.renderer import (
+    render_effective_context_hash,
+    render_worker_context,
+    render_worker_context_hash,
+)
 from atlasos.workers.store import WorkerStore
 
 if TYPE_CHECKING:
@@ -75,9 +80,11 @@ class ScopedWorkerFactory:
         assignment: WorkerAssignment,
         worker_id: str | None = None,
         task_id: str | None = None,
+        prompt_layout: str = PromptLayout.LEGACY,
     ) -> WorkerInstance:
         profile = self.catalog.resolve(assignment.profile_id)
         self._validate_profile(profile)
+        layout = PromptLayout(prompt_layout)
         actual_worker_id = worker_id or self._id_factory()
         actual_task_id = task_id or self._id_factory()
         task = WorkerTaskContext(
@@ -85,7 +92,7 @@ class ScopedWorkerFactory:
             objective=assignment.task,
             background=assignment.context,
         )
-        rendered = render_worker_context(profile, task)
+        rendered = render_worker_context(profile, task, layout=layout)
         context = self._derive_context(
             parent_context=parent_context,
             parent_agent=parent_agent,
@@ -112,8 +119,11 @@ class ScopedWorkerFactory:
             assignment=assignment,
             task_context=task,
             execution_context=context,
+            # Resume contract: always the legacy hash, whatever layout actually ran.
             rendered_context_hash=render_worker_context_hash(profile, task),
             created_at=self._clock(),
+            prompt_layout=layout,
+            effective_system_prompt_hash=render_effective_context_hash(rendered),
         )
         self.store.save(record)
         self._record_lifecycle(record, mode="create", occurred_at=record.created_at)
@@ -126,6 +136,13 @@ class ScopedWorkerFactory:
 
     def resume(self, worker_id: str) -> WorkerInstance:
         record = self.store.load(worker_id)
+        if record.prompt_layout != PromptLayout.LEGACY:
+            # A worker restored from a persisted record can only rebuild the layout that record was
+            # written for. Refusing here is what keeps "unsupported" from being reported as "works".
+            raise WorkerConfigurationError(
+                f"worker {worker_id!r} was created with prompt_layout={record.prompt_layout!r}; "
+                "worker resume is defined for the legacy layout only"
+            )
         profile = self.catalog.resolve(record.profile_id)
         self._validate_profile(profile)
         rendered = render_worker_context(profile, record.task_context)
@@ -211,8 +228,21 @@ class ScopedWorkerFactory:
             operating_scope=profile.operating_scope,
             can_delegate=profile.can_delegate,
         )
-        attributes = safe_parent_attributes(dict(parent_context.attributes))
+        # Read the delegation identity from the raw parent before filtering strips it: a worker is
+        # always one level below its parent, whatever the parent claimed to be.
+        parent_attributes = dict(parent_context.attributes)
+        parent_depth = _int_attribute(parent_attributes, "delegation_depth")
+        parent_root = parent_attributes.get("delegation_root")
+        parent_task_id = parent_attributes.get("task_id")
+        attributes = safe_parent_attributes(parent_attributes)
         attributes["atlas_worker"] = metadata.nested_attributes()
+        attributes["atlas_role"] = "worker"
+        attributes["delegation_depth"] = parent_depth + 1
+        attributes["delegation_root"] = (
+            str(parent_root) if parent_root is not None and str(parent_root).strip() else worker_id
+        )
+        if parent_task_id is not None and str(parent_task_id).strip():
+            attributes["parent_task_id"] = str(parent_task_id)
         # Flat trusted mirrors let the frozen M3 action context consume worker metadata.
         attributes["worker_id"] = worker_id
         attributes["profile_id"] = profile.profile_id
@@ -227,3 +257,16 @@ class ScopedWorkerFactory:
                 "attributes": attributes,
             }
         )
+
+
+def _int_attribute(attributes: Mapping[str, object], key: str) -> int:
+    """Read a non-negative integer attribute, defaulting to 0 for absent or malformed values."""
+
+    value = attributes.get(key)
+    if isinstance(value, bool):
+        return 0
+    if isinstance(value, int):
+        return max(0, value)
+    if isinstance(value, str) and value.strip().isdigit():
+        return max(0, int(value.strip()))
+    return 0

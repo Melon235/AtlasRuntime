@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import datetime
 from typing import Literal
 
@@ -12,7 +12,12 @@ from anycode.types import AgentConfig, AgentInfo, ToolSecurityPolicy, ToolUseCon
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 COARSE_SCOPES = frozenset({"research", "coding", "data", "diagnostics", "communication", "general"})
-_DELEGATE_TOOLS = frozenset({"delegate", "delegate_capability", "delegate_worker"})
+#: Tools that hand work to another agent. A worker profile may never carry one: stage M makes the
+#: Main the only delegation authority, so "child cannot recurse" is also a configuration refusal
+#: and not only a runtime check.
+_DELEGATE_TOOLS = frozenset(
+    {"delegate", "delegate_capability", "delegate_worker", "delegate_tasks"}
+)
 _PROFILE_ID = r"^[a-z][a-z0-9_]*$"
 
 
@@ -107,9 +112,17 @@ class WorkerInstanceRecord(BaseModel):
     assignment: WorkerAssignment
     task_context: WorkerTaskContext
     execution_context: ExecutionContext
+    #: Always the hash of the *legacy* rendering. It is the resume contract and never describes the
+    #: live layout, so a shared-prefix worker cannot silently pretend this value is its prompt hash.
     rendered_context_hash: str
     created_at: datetime
     status: Literal["ready"] = "ready"
+    #: Which layout produced the system prompt this worker actually ran with. Records written before
+    #: Closure-1A carry no such field and default to ``legacy``, so they keep validating.
+    prompt_layout: str = "legacy"
+    #: ``sha256`` of the system-prompt bytes handed to AnyCode. ``None`` on legacy records, where it
+    #: is by definition equal to ``rendered_context_hash``.
+    effective_system_prompt_hash: str | None = None
 
 
 class WorkerInstance(BaseModel):
@@ -171,7 +184,7 @@ def canonical_worker_context_hash(rendered: str) -> str:
     return hashlib.sha256(rendered.encode("utf-8")).hexdigest()
 
 
-def safe_parent_attributes(attributes: dict[str, object]) -> dict[str, object]:
+def safe_parent_attributes(attributes: Mapping[str, object]) -> dict[str, object]:
     """Copy only JSON-safe parent metadata; worker/task/capability keys are replaced."""
 
     reserved = {
@@ -187,6 +200,12 @@ def safe_parent_attributes(attributes: dict[str, object]) -> dict[str, object]:
         "task",
         "objective",
         "background",
+        # Delegation identity is rewritten by the factory, never inherited from the parent.
+        # Inheriting it would let a child present itself as the delegation authority.
+        "atlas_role",
+        "delegation_depth",
+        "delegation_root",
+        "parent_task_id",
     }
     safe: dict[str, object] = {}
     for key, value in attributes.items():

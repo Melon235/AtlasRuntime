@@ -26,6 +26,7 @@ from anycode.tools.idempotency import InMemoryToolIdempotencyStore
 from anycode.types import (
     LLMToolDef,
     MCPServerConfig,
+    RunnerStreamingConfig,
     ToolDefinition,
     ToolResult,
     ToolUseContext,
@@ -70,8 +71,14 @@ from atlasos.tools.search import (
     build_search_index,
 )
 from atlasos.tools.state import RunToolStateStore
+from atlasos.trajectory.payloads import (
+    EXECUTION_INTEGRITY_MODES,
+    EXECUTION_INTEGRITY_OFF,
+    ToolPayloadCorpus,
+)
 
 if TYPE_CHECKING:
+    from atlasos.tool_result_offload import ToolResultIngressRuntime
     from atlasos.trajectory.recorder import TrajectoryRecorder
 
 
@@ -122,6 +129,7 @@ class AtlasToolRuntime:
         state_path: str | Path | None = None,
         conversation_path: str | Path | None = None,
         external_tools: Sequence[ToolDefinition] = (),
+        core_tools: Sequence[ToolDefinition] = (),
         search_index: ToolSearchIndex | None = None,
         search_backend: str = "keyword",
         embedding_model: str | None = None,
@@ -138,6 +146,12 @@ class AtlasToolRuntime:
         suspension_store: SQLiteSuspensionStore | None = None,
         approval_store: SQLiteApprovalStore | None = None,
         trajectory_recorder: TrajectoryRecorder | None = None,
+        runner_streaming: RunnerStreamingConfig | None = None,
+        tool_result_offloader: ToolResultIngressRuntime | None = None,
+        execution_integrity_mode: str = EXECUTION_INTEGRITY_OFF,
+        tool_payload_corpus: ToolPayloadCorpus | None = None,
+        external_denial_retry_safe: bool = False,
+        pre_execution_denials_retry_safe: bool = False,
     ) -> None:
         if action_ledger is not None and action_policy is None:
             raise ValueError("action_ledger requires action_policy; M4 runs only after M3")
@@ -152,6 +166,12 @@ class AtlasToolRuntime:
             raise ValueError("M6 replaces current-run HITL; action_approval_manager must be None")
         if max_results < 1:
             raise ValueError("max_results must be >= 1")
+        if execution_integrity_mode not in EXECUTION_INTEGRITY_MODES:
+            raise ValueError(f"unknown execution integrity mode {execution_integrity_mode!r}")
+        if tool_payload_corpus is not None and execution_integrity_mode == EXECUTION_INTEGRITY_OFF:
+            raise ValueError("tool_payload_corpus requires execution_integrity_mode='record'")
+        self.execution_integrity_mode = execution_integrity_mode
+        self.tool_payload_corpus = tool_payload_corpus
         self.run_id = run_id
         self.runtime_instance_id = runtime_instance_id or f"runtime-{uuid.uuid4()}"
         self.action_ledger = action_ledger
@@ -172,6 +192,7 @@ class AtlasToolRuntime:
         self.suspension_store = suspension_store
         self.approval_store = approval_store
         self.trajectory_recorder = trajectory_recorder
+        self.runner_streaming = runner_streaming
         self.m6_metrics = M6Metrics() if m6_enabled else None
         self.approval_coordinator: ApprovalCoordinator | None = None
         self.suspension_coordinator: RuntimeSuspensionCoordinator | None = None
@@ -186,6 +207,13 @@ class AtlasToolRuntime:
             self._tool_sources.update({tool.name: "atlas:sandbox" for tool in sandbox_defs})
         core_defs.update({tool.name: tool for tool in atlas_tools})
         self._tool_sources.update({tool.name: "atlas:control" for tool in atlas_tools})
+        # Host-supplied core tools (stage M delegation entry). Empty by default, so the M1 native
+        # surface is byte-identical unless a composition explicitly widens it.
+        for tool in core_tools:
+            if tool.name in core_defs:
+                raise ValueError(f"core tool {tool.name!r} is already registered as a core tool")
+            core_defs[tool.name] = tool
+            self._tool_sources[tool.name] = "atlas:host"
         self.catalog = ToolCatalog(core_tool_names=frozenset(core_defs))
         for name in sorted(core_defs):
             self.registry.register(core_defs[name])
@@ -227,11 +255,17 @@ class AtlasToolRuntime:
                 external_policy=action_external_policy,
                 tool_sources=self._tool_sources,
                 trajectory_recorder=trajectory_recorder,
+                external_denial_retry_safe=external_denial_retry_safe,
+                pre_execution_denials_retry_safe=pre_execution_denials_retry_safe,
             )
             self._inner_executor = cast(Any, self.action_safety_gate)
         else:
             self._inner_executor = base_executor
-        self.executor = AtlasDispatchExecutor(cast(ToolExecutor, self._inner_executor), self)
+        self.executor = AtlasDispatchExecutor(
+            cast(ToolExecutor, self._inner_executor),
+            self,
+            offloader=tool_result_offloader,
+        )
         if m6_enabled:
             assert suspension_store is not None and approval_store is not None
             assert self.m6_metrics is not None

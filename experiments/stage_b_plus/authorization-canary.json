@@ -1,0 +1,56 @@
+{
+  "authority_version": "bplus-authority-1.0",
+  "stage": "B+",
+  "protocol_version": "bplus-2.2.0",
+  "status": "PENDING_OWNER_APPROVAL",
+  "authorizes_live_execution": false,
+  "scope": "CANARY_ONLY",
+  "plan_id": "stage-b-plus-diagnostic-canary-v3",
+  "plan_digest": "sha256:0b58ab2500325d11cf27763dd0d8dde8498d5bca9ca11f602e6e410a37e572f6",
+  "protocol_digest": "sha256:65e0b993796191bf0b34ceb1c258ff9cbcd8bdbde98c4733fc39302cc9b05460",
+  "reviewed_head": null,
+  "execution_head": null,
+  "executor_digest": "sha256:9f4c21cc66eb6b082ea9aec5dcbec3a4d4dda53054b155d31e7dc784f7429cda",
+  "executor_version": "bplus-executor-1.2",
+  "cells_count": 6,
+  "cell_ids": [
+    "canary.closure2-pipeline-migration.C0.r1",
+    "canary.closure2-pipeline-migration.C1.r1",
+    "canary.closure2-pipeline-migration.C2.r1",
+    "canary.closure2-pipeline-migration.C3.r1",
+    "canary.closure2-pipeline-migration.C4.r1",
+    "canary.closure2-pipeline-migration.C5.r1"
+  ],
+  "cell_order": [
+    "canary.closure2-pipeline-migration.C0.r1",
+    "canary.closure2-pipeline-migration.C1.r1",
+    "canary.closure2-pipeline-migration.C2.r1",
+    "canary.closure2-pipeline-migration.C3.r1",
+    "canary.closure2-pipeline-migration.C4.r1",
+    "canary.closure2-pipeline-migration.C5.r1"
+  ],
+  "arms": [
+    "C0",
+    "C1",
+    "C2",
+    "C3",
+    "C4",
+    "C5"
+  ],
+  "tasks": [
+    "closure2-pipeline-migration"
+  ],
+  "repetitions": 1,
+  "budget_digest": "sha256:a6ea43679649cb39c6c4f55f3bbb915b8a0287abcddce511a725ec6abee23eb9",
+  "nominal_token_capacity": 3000000,
+  "cost_stop_usd": null,
+  "per_cell_cost_stop_usd": null,
+  "token_stop": 3000000,
+  "attempt_limit": 1,
+  "owner_statement": null,
+  "approved_by": null,
+  "approved_at": null,
+  "approval_provenance": null,
+  "reuses_s06_or_s08_balance": false,
+  "notes": "This record authorizes nothing. A live dispatch requires every null field filled, both cost fields to be finite and positive, and the provenance to name an external artefact whose bytes still hash to the values recorded here."
+}

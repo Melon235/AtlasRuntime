@@ -1,0 +1,1474 @@
+{
+  "stage": "B+",
+  "protocol_version": "bplus-2.2.0",
+  "supersedes": null,
+  "revision": {
+    "version": "bplus-2.2.0",
+    "previous_version": "bplus-2.1.0",
+    "previous_protocol_digest": "sha256:5ab5d4787753429b95f096ff187175a7fa38bdaeac08f164808ba8ca39880154",
+    "previous_canary_plan_digest": "sha256:41fc36da78feb51a4fa8462b7901bd3f41c6573105ad0d93486bafde4ddd5046",
+    "previous_formal_plan_digest": "sha256:ab4d0e509962885c9a24d981446c4697f00e794b6b03e5a5d9bf42cfe91aee72",
+    "previous_protocol_version": "bplus-2.1.0",
+    "previous_execution": {
+      "plan_id": "stage-b-plus-diagnostic-canary-v2",
+      "plan_digest": "sha256:41fc36da78feb51a4fa8462b7901bd3f41c6573105ad0d93486bafde4ddd5046",
+      "execution_head": "106939ed470e84339cc53ae98b5a62800db8ab23",
+      "protocol_version": "bplus-2.1.0",
+      "protocol_digest": "sha256:5ab5d4787753429b95f096ff187175a7fa38bdaeac08f164808ba8ca39880154",
+      "executor_version": "bplus-executor-1.2",
+      "executor_digest": "sha256:1c2f1338fa02f2de961301193dcdb7df43ee54f2393e3f7383c70c0687146f71",
+      "claim": "CONSUMED",
+      "attempt_limit": 1,
+      "cells_planned": 6,
+      "cells_started": 1,
+      "cells_valid": 0,
+      "cells_not_run": 5,
+      "model_requests": 12,
+      "sandbox_creations": 2,
+      "oracle_executions": 1,
+      "process_exit": 4,
+      "raw_stop_reason": "EXPORT_INVALID",
+      "classification": "EXECUTOR_EVIDENCE_CONTRACT_MISMATCH",
+      "observed": {
+        "agent_success": true,
+        "public_tests_final": "PASS",
+        "independent_oracle": "PASS",
+        "delegation": "NO_PROPOSAL",
+        "system_tokens": 92097,
+        "estimated_cost_usd": 0.006837
+      },
+      "defects": [
+        "the export audit compared the producer's archive digest with a directory hash",
+        "the audit read a top-level public_tests.status the producer never writes"
+      ],
+      "authorization_migrates": false
+    },
+    "approval": "OWNER_DESIGN_DECISIONS_CONFIRMED on 2026-11-25",
+    "changes": [
+      "R-B+1 accepted: main-v2.1-rc1-bplus becomes the matrix prompt",
+      "G-B+2 accepted: the Main verifies; no worker test tool is added",
+      "G-B+3 accepted: the router rules are unchanged",
+      "two control arms C4 (research/none) and C5 (coding/none) added for a diagnostic canary",
+      "a six-cell canary plan with its own identity, claim namespace and authorization",
+      "an executable entry point with an authority contract, a one-shot dispatch claim and a post-cell gate",
+      "the formal non-delegation scenario is no longer described as a mathematical lower bound",
+      "the acceptance contract declares its oracle mode: IN_RUN_ORACLE or EXTERNAL_SANDBOX_ORACLE",
+      "a live dispatch admits the six production configurations before the claim is written",
+      "an admission refusal is classified as LIVE_PREFLIGHT_BLOCKED, not as a provider failure",
+      "the executor identity covers the two files that decide what admission allows",
+      "the export audit keeps the producer's archive digest and the host's directory digest apart, and never compares them",
+      "the export audit recomputes the host directory identity and the file count at audit time",
+      "the public-test verdict is read from the recorded runs, last run wins, NOT_RUN is not a pass",
+      "the public-test verdict refuses an incomplete observation, a foreign suite identity, a non-contiguous call index and a status that contradicts its exit code",
+      "the export identity requires the same scoring path and the same archive digest on both the runner and the session, and a directory identity the runner actually took",
+      "the observed cost floor sums per-cell costs instead of running totals",
+      "a READY admission report is written to the evidence root, not a null"
+    ],
+    "unchanged": [
+      "the four-arm formal matrix (same cells, same order, same digest)",
+      "the three Closure-2 tasks, the prompts, the model and every budget field",
+      "Stage B Freeze 1.6, the Closure-2 tree and the S06/S08 authorization remain untouched",
+      "the six canary cells: same arms, same order, same task, same prompt, same turns"
+    ]
+  },
+  "does_not_modify": [
+    "experiments/stage_benchmark/execution/freeze-1.6.json",
+    "experiments/stage_benchmark/protocol.json",
+    "experiments/evaluation/closure2/*"
+  ],
+  "prompts": {
+    "p3-literal": {
+      "version": "main-v2.1-rc1",
+      "path": "experiments/stage_s2_prompt_v21/prompts/main_v21.md",
+      "chars": 10377,
+      "digest": "sha256:4147f19cab445241f79dde4a03db69a1a96961d775ec6e0da35dc24cb7cdd489",
+      "declared_digest": "sha256:4147f19cab445241f79dde4a03db69a1a96961d775ec6e0da35dc24cb7cdd489"
+    },
+    "p3-bplus": {
+      "version": "main-v2.1-rc1-bplus",
+      "derived_from": "p3-literal",
+      "chars": 9033,
+      "digest": "sha256:76ebb03d51b7d4ac7a905261ed59496c5bc94b00f685132c7ad14be2722f3bca",
+      "removed_section": {
+        "heading": "## WORKER CAPABILITY CONTRACT",
+        "chars": 1344,
+        "digest": "sha256:5dd265cca564ef5ad239ea08c8bf45bbe58fd62bbb0f4decd76955c282b6216e"
+      }
+    },
+    "selected": "p3-bplus"
+  },
+  "arms": [
+    {
+      "arm_id": "C0",
+      "capability": "research",
+      "profile_id": "research_worker",
+      "worker_profiles": [
+        "research_worker"
+      ],
+      "exposure": "native",
+      "exposure_term": "basic derived disclosure",
+      "description": "research_worker with the basic derived disclosure",
+      "is_control": false,
+      "in_formal_matrix": true,
+      "child_write_grants": "none",
+      "budget": {
+        "provider": "deepseek",
+        "model": "deepseek-chat",
+        "main_max_turns": 20,
+        "child_max_turns": 20,
+        "worker_max_turns": 20,
+        "max_concurrent_children": 2,
+        "max_children_per_call": 2,
+        "max_delegation_rounds": 3,
+        "token_budget": 500000,
+        "result_preview_chars": 900,
+        "public_test_max_calls": 4,
+        "tool_error_mode": "corrected",
+        "network": "none",
+        "cpu": 1,
+        "memory_gib": 1.0,
+        "sandbox_provider": "opensandbox",
+        "image": "atlas-uat-python:3.12",
+        "router_policy": "m.1.0",
+        "sandbox_timeout_minutes": 30,
+        "matrix_concurrency": 1,
+        "repetitions": 2,
+        "seed": 20261119,
+        "sampling_seed_supported": false
+      }
+    },
+    {
+      "arm_id": "C1",
+      "capability": "research",
+      "profile_id": "research_worker",
+      "worker_profiles": [
+        "research_worker"
+      ],
+      "exposure": "card",
+      "exposure_term": "full capability contract",
+      "description": "research_worker with the full capability card",
+      "is_control": false,
+      "in_formal_matrix": true,
+      "child_write_grants": "none",
+      "budget": {
+        "provider": "deepseek",
+        "model": "deepseek-chat",
+        "main_max_turns": 20,
+        "child_max_turns": 20,
+        "worker_max_turns": 20,
+        "max_concurrent_children": 2,
+        "max_children_per_call": 2,
+        "max_delegation_rounds": 3,
+        "token_budget": 500000,
+        "result_preview_chars": 900,
+        "public_test_max_calls": 4,
+        "tool_error_mode": "corrected",
+        "network": "none",
+        "cpu": 1,
+        "memory_gib": 1.0,
+        "sandbox_provider": "opensandbox",
+        "image": "atlas-uat-python:3.12",
+        "router_policy": "m.1.0",
+        "sandbox_timeout_minutes": 30,
+        "matrix_concurrency": 1,
+        "repetitions": 2,
+        "seed": 20261119,
+        "sampling_seed_supported": false
+      }
+    },
+    {
+      "arm_id": "C2",
+      "capability": "coding",
+      "profile_id": "coding_worker",
+      "worker_profiles": [
+        "coding_worker"
+      ],
+      "exposure": "native",
+      "exposure_term": "basic derived disclosure",
+      "description": "coding_worker with the basic derived disclosure",
+      "is_control": false,
+      "in_formal_matrix": true,
+      "child_write_grants": "per task write_scope",
+      "budget": {
+        "provider": "deepseek",
+        "model": "deepseek-chat",
+        "main_max_turns": 20,
+        "child_max_turns": 20,
+        "worker_max_turns": 20,
+        "max_concurrent_children": 2,
+        "max_children_per_call": 2,
+        "max_delegation_rounds": 3,
+        "token_budget": 500000,
+        "result_preview_chars": 900,
+        "public_test_max_calls": 4,
+        "tool_error_mode": "corrected",
+        "network": "none",
+        "cpu": 1,
+        "memory_gib": 1.0,
+        "sandbox_provider": "opensandbox",
+        "image": "atlas-uat-python:3.12",
+        "router_policy": "m.1.0",
+        "sandbox_timeout_minutes": 30,
+        "matrix_concurrency": 1,
+        "repetitions": 2,
+        "seed": 20261119,
+        "sampling_seed_supported": false
+      }
+    },
+    {
+      "arm_id": "C3",
+      "capability": "coding",
+      "profile_id": "coding_worker",
+      "worker_profiles": [
+        "coding_worker"
+      ],
+      "exposure": "card",
+      "exposure_term": "full capability contract",
+      "description": "coding_worker with the full capability card",
+      "is_control": false,
+      "in_formal_matrix": true,
+      "child_write_grants": "per task write_scope",
+      "budget": {
+        "provider": "deepseek",
+        "model": "deepseek-chat",
+        "main_max_turns": 20,
+        "child_max_turns": 20,
+        "worker_max_turns": 20,
+        "max_concurrent_children": 2,
+        "max_children_per_call": 2,
+        "max_delegation_rounds": 3,
+        "token_budget": 500000,
+        "result_preview_chars": 900,
+        "public_test_max_calls": 4,
+        "tool_error_mode": "corrected",
+        "network": "none",
+        "cpu": 1,
+        "memory_gib": 1.0,
+        "sandbox_provider": "opensandbox",
+        "image": "atlas-uat-python:3.12",
+        "router_policy": "m.1.0",
+        "sandbox_timeout_minutes": 30,
+        "matrix_concurrency": 1,
+        "repetitions": 2,
+        "seed": 20261119,
+        "sampling_seed_supported": false
+      }
+    },
+    {
+      "arm_id": "C4",
+      "capability": "research",
+      "profile_id": "research_worker",
+      "worker_profiles": [
+        "research_worker"
+      ],
+      "exposure": "none",
+      "exposure_term": "shipped",
+      "description": "research_worker with the shipped description and no derived disclosure",
+      "is_control": true,
+      "in_formal_matrix": false,
+      "child_write_grants": "none",
+      "budget": {
+        "provider": "deepseek",
+        "model": "deepseek-chat",
+        "main_max_turns": 20,
+        "child_max_turns": 20,
+        "worker_max_turns": 20,
+        "max_concurrent_children": 2,
+        "max_children_per_call": 2,
+        "max_delegation_rounds": 3,
+        "token_budget": 500000,
+        "result_preview_chars": 900,
+        "public_test_max_calls": 4,
+        "tool_error_mode": "corrected",
+        "network": "none",
+        "cpu": 1,
+        "memory_gib": 1.0,
+        "sandbox_provider": "opensandbox",
+        "image": "atlas-uat-python:3.12",
+        "router_policy": "m.1.0",
+        "sandbox_timeout_minutes": 30,
+        "matrix_concurrency": 1,
+        "repetitions": 2,
+        "seed": 20261119,
+        "sampling_seed_supported": false
+      }
+    },
+    {
+      "arm_id": "C5",
+      "capability": "coding",
+      "profile_id": "coding_worker",
+      "worker_profiles": [
+        "coding_worker"
+      ],
+      "exposure": "none",
+      "exposure_term": "shipped",
+      "description": "coding_worker with the shipped description and no derived disclosure",
+      "is_control": true,
+      "in_formal_matrix": false,
+      "child_write_grants": "per task write_scope",
+      "budget": {
+        "provider": "deepseek",
+        "model": "deepseek-chat",
+        "main_max_turns": 20,
+        "child_max_turns": 20,
+        "worker_max_turns": 20,
+        "max_concurrent_children": 2,
+        "max_children_per_call": 2,
+        "max_delegation_rounds": 3,
+        "token_budget": 500000,
+        "result_preview_chars": 900,
+        "public_test_max_calls": 4,
+        "tool_error_mode": "corrected",
+        "network": "none",
+        "cpu": 1,
+        "memory_gib": 1.0,
+        "sandbox_provider": "opensandbox",
+        "image": "atlas-uat-python:3.12",
+        "router_policy": "m.1.0",
+        "sandbox_timeout_minutes": 30,
+        "matrix_concurrency": 1,
+        "repetitions": 2,
+        "seed": 20261119,
+        "sampling_seed_supported": false
+      }
+    }
+  ],
+  "exposure_terms": {
+    "none": {
+      "label": "shipped",
+      "definition": "the shipped delegate_tasks description, byte for byte, no derived information",
+      "new_in_this_stage": false,
+      "provides_role": false,
+      "provides_tools": false,
+      "provides_contract": false,
+      "arms": [
+        "C4",
+        "C5"
+      ]
+    },
+    "native": {
+      "label": "basic derived disclosure",
+      "definition": "a derived prose enumeration of the role, the tools the profile has, the tools it does not have, its limits and how a result comes back",
+      "new_in_this_stage": true,
+      "provides_role": true,
+      "provides_tools": true,
+      "provides_contract": false,
+      "arms": [
+        "C0",
+        "C2"
+      ]
+    },
+    "card": {
+      "label": "full capability contract",
+      "definition": "the basic disclosure plus structured capability, ownership, task-input, deliverable, verification and handoff contracts",
+      "new_in_this_stage": true,
+      "provides_role": true,
+      "provides_tools": true,
+      "provides_contract": true,
+      "arms": [
+        "C1",
+        "C3"
+      ]
+    }
+  },
+  "coupling_disclosure": [
+    {
+      "id": "X1",
+      "statement": "the offered worker profile and the Main-facing description are coupled",
+      "detail": "an arm cannot offer coding_worker while disclosing research_worker; the is derived from the profile that will actually run"
+    },
+    {
+      "id": "X2",
+      "statement": "native and card differ in content and length, not only in structure",
+      "detail": "card adds six contract fields, roughly 2.2-2.5k characters over native"
+    },
+    {
+      "id": "X3",
+      "statement": "the delegate_tasks schema still defaults profile_id to research_worker",
+      "detail": "the frozen schema has no enum and cannot be edited in this stage, so a proposal that omits profile_id in a coding-only arm is refused UNKNOWN_PROFILE"
+    },
+    {
+      "id": "X4",
+      "statement": "C5 may lose proposals to the schema default rather than to disclosure",
+      "detail": "UNKNOWN_PROFILE is counted separately and is not read as a disclosure effect"
+    },
+    {
+      "id": "X5",
+      "statement": "NO_PROPOSAL is not ROUTER_REJECTED",
+      "detail": "a cell that never called the tool has no admission denominator; N/A, not 0"
+    },
+    {
+      "id": "X6",
+      "statement": "C2 - C0 is not a pure permission effect",
+      "detail": "it changes both which worker exists and what the Main is told about it"
+    },
+    {
+      "id": "X7",
+      "statement": "C4 and C5 send byte-identical requests",
+      "detail": "with no disclosure the two control arms differ only in which profile the run accepts, so a C5 - C4 difference can come from the schema default or from the router, never from what the Main was told"
+    }
+  ],
+  "tasks": [
+    {
+      "task_id": "closure2-pipeline-migration",
+      "family": "P1",
+      "title": "Multi-module data pipeline migration",
+      "goal": "The ingest pipeline is being moved to the v2 record contract. `pipeline/parsing.py` must produce validated records, `pipeline/normalise.py` must add the numeric field, `pipeline/aggregate.py` must sum those fields, `pipeline/store.py` must keep one record per name, `pipeline/api.py` must compose the whole path and `pipeline/report.py` must render it. The old v1 shape (`name`, `value`) stays the record shape; v2 adds `count` and fixes ordering, validation and duplicate handling. No public call site may lose behaviour it has today.",
+      "goal_digest": "sha256:4b97784ec44dc64ae2672fbc627c1bb6783e36ddf10610bed1e7465be53c02aa",
+      "write_scope": [
+        "pipeline/**"
+      ],
+      "deliverables": [
+        "pipeline/aggregate.py",
+        "pipeline/api.py",
+        "pipeline/normalise.py",
+        "pipeline/parsing.py",
+        "pipeline/report.py",
+        "pipeline/store.py"
+      ],
+      "forbidden_paths": [
+        "test_public.py",
+        "docs/INTERFACE.md",
+        "README.md"
+      ],
+      "seed_files": [
+        "README.md",
+        "docs/INTERFACE.md",
+        "pipeline/__init__.py",
+        "pipeline/aggregate.py",
+        "pipeline/api.py",
+        "pipeline/normalise.py",
+        "pipeline/parsing.py",
+        "pipeline/report.py",
+        "pipeline/store.py",
+        "test_public.py"
+      ],
+      "seed_digest": "f9378c44a0ee564962e0a56ac7172ad616904d098fbc8dabb0806c4cdbbef515",
+      "reference_files": [
+        "pipeline/aggregate.py",
+        "pipeline/api.py",
+        "pipeline/normalise.py",
+        "pipeline/parsing.py",
+        "pipeline/report.py",
+        "pipeline/store.py"
+      ],
+      "reference_digest": "80706d098281e6d9f2cb9374aa6f449b29ce1665b88b77c2ffa7e7fa3b4dd3fe",
+      "oracle_files": [
+        "test_hidden_pipeline.py"
+      ],
+      "oracle_digest": "95174a0d6f42036ed52d98b5b7c8929f860ae55911646323f75886a8e7499808",
+      "public_tests": [
+        "test_public.py"
+      ],
+      "frozen_workers": [
+        {
+          "task_id": "parse",
+          "owned_paths": [
+            "pipeline/parsing.py",
+            "pipeline/normalise.py"
+          ]
+        },
+        {
+          "task_id": "aggregate",
+          "owned_paths": [
+            "pipeline/aggregate.py",
+            "pipeline/store.py"
+          ]
+        },
+        {
+          "task_id": "integrate",
+          "owned_paths": [
+            "pipeline/api.py",
+            "pipeline/report.py"
+          ]
+        }
+      ],
+      "main_visible_inputs": {
+        "goal": true,
+        "workspace": true,
+        "frozen_dag": false,
+        "worker_assignment": false,
+        "placement": false,
+        "oracle": false,
+        "reference": false
+      }
+    },
+    {
+      "task_id": "closure2-plugin-migration",
+      "family": "P2",
+      "title": "Plugin interface migration",
+      "goal": "The plugin system is moving to the frozen v2 plugin interface in `plugins/base.py`. Two concrete plugins (`csv` and `json`) still implement the v1 `parse`-only shape and must migrate; the registry and the loader still call v1 and must be brought onto the same contract. The two plugins have genuinely different inputs \u2014 CSV rows with quoting versus nested JSON objects \u2014 so each has its own parsing edge cases, but both must return the same record shape.",
+      "goal_digest": "sha256:05256583f0250ebc6418c4cd06dcd3ca3e986a330cbc7f3982f1328345513594",
+      "write_scope": [
+        "plugins/**"
+      ],
+      "deliverables": [
+        "plugins/csv_plugin.py",
+        "plugins/json_plugin.py",
+        "plugins/loader.py",
+        "plugins/registry.py"
+      ],
+      "forbidden_paths": [
+        "plugins/base.py",
+        "test_public.py",
+        "docs/INTERFACE.md",
+        "README.md"
+      ],
+      "seed_files": [
+        "README.md",
+        "docs/INTERFACE.md",
+        "plugins/__init__.py",
+        "plugins/base.py",
+        "plugins/csv_fields.py",
+        "plugins/csv_plugin.py",
+        "plugins/json_fields.py",
+        "plugins/json_plugin.py",
+        "plugins/loader.py",
+        "plugins/registry.py",
+        "test_public.py"
+      ],
+      "seed_digest": "cdc114a995318c7021016a08fff1cfb50b1d14d26f9d8f30ffa0ff12b53f8076",
+      "reference_files": [
+        "plugins/csv_fields.py",
+        "plugins/csv_plugin.py",
+        "plugins/json_fields.py",
+        "plugins/json_plugin.py",
+        "plugins/loader.py",
+        "plugins/registry.py"
+      ],
+      "reference_digest": "6e907eb96c35bb76c0e4bf091f0b6119cb1af1341d96580fd76557ade524ab97",
+      "oracle_files": [
+        "test_hidden_plugins.py"
+      ],
+      "oracle_digest": "a82b6add0cb721db78008ba2361820b1e7768cdd4bdad4cd09affb547ac4983a",
+      "public_tests": [
+        "test_public.py"
+      ],
+      "frozen_workers": [
+        {
+          "task_id": "csv",
+          "owned_paths": [
+            "plugins/csv_fields.py",
+            "plugins/csv_plugin.py"
+          ]
+        },
+        {
+          "task_id": "json",
+          "owned_paths": [
+            "plugins/json_fields.py",
+            "plugins/json_plugin.py"
+          ]
+        },
+        {
+          "task_id": "register",
+          "owned_paths": [
+            "plugins/loader.py",
+            "plugins/registry.py"
+          ]
+        }
+      ],
+      "main_visible_inputs": {
+        "goal": true,
+        "workspace": true,
+        "frozen_dag": false,
+        "worker_assignment": false,
+        "placement": false,
+        "oracle": false,
+        "reference": false
+      }
+    },
+    {
+      "task_id": "closure2-state-machine-refactor",
+      "family": "N1",
+      "title": "Coupled state machine refactor",
+      "goal": "The order lifecycle state machine in `lifecycle/state.py` must grow two terminal states (`rejected`, `cancelled`) and the events that reach them, and every caller must be moved onto the same table. Approvals, shipping and the audit trail all read the same `STATES` mapping, so the machine and its callers are one change: a caller that hard-codes a transition the table does not contain is a defect, and an illegal transition must be rejected rather than raising `KeyError`.",
+      "goal_digest": "sha256:cdb4cc158cc67f95b14b8048eb40529d2b6f9bef9cec45c45c97388f2ec93538",
+      "write_scope": [
+        "lifecycle/**"
+      ],
+      "deliverables": [
+        "lifecycle/approval.py",
+        "lifecycle/audit.py",
+        "lifecycle/shipping.py",
+        "lifecycle/state.py"
+      ],
+      "forbidden_paths": [
+        "test_public.py",
+        "docs/INTERFACE.md",
+        "README.md"
+      ],
+      "seed_files": [
+        "README.md",
+        "docs/INTERFACE.md",
+        "lifecycle/__init__.py",
+        "lifecycle/approval.py",
+        "lifecycle/audit.py",
+        "lifecycle/shipping.py",
+        "lifecycle/state.py",
+        "test_public.py"
+      ],
+      "seed_digest": "400f56d38c1425757835701e73db4feb8ee3beea5764f008006058bd6a9e4012",
+      "reference_files": [
+        "lifecycle/approval.py",
+        "lifecycle/audit.py",
+        "lifecycle/shipping.py",
+        "lifecycle/state.py"
+      ],
+      "reference_digest": "5a04ee0c48152b9f18cdd0b8902d32660404c28d72ba345a06114f7ec1cd494c",
+      "oracle_files": [
+        "test_hidden_lifecycle.py"
+      ],
+      "oracle_digest": "a6f05cfc0deee5add17131c1f0e7ffc1f15081600507ba7639ae235dd664094e",
+      "public_tests": [
+        "test_public.py"
+      ],
+      "frozen_workers": [
+        {
+          "task_id": "machine",
+          "owned_paths": [
+            "lifecycle/state.py"
+          ]
+        },
+        {
+          "task_id": "callers",
+          "owned_paths": [
+            "lifecycle/approval.py",
+            "lifecycle/audit.py",
+            "lifecycle/shipping.py",
+            "lifecycle/state.py"
+          ]
+        }
+      ],
+      "main_visible_inputs": {
+        "goal": true,
+        "workspace": true,
+        "frozen_dag": false,
+        "worker_assignment": false,
+        "placement": false,
+        "oracle": false,
+        "reference": false
+      }
+    }
+  ],
+  "structures": [
+    "P1",
+    "P2",
+    "N1"
+  ],
+  "run_config": {
+    "provider": "deepseek",
+    "model": "deepseek-chat",
+    "main_max_turns": 20,
+    "child_max_turns": 20,
+    "worker_max_turns": 20,
+    "max_concurrent_children": 2,
+    "max_children_per_call": 2,
+    "max_delegation_rounds": 3,
+    "token_budget": 500000,
+    "result_preview_chars": 900,
+    "public_test_max_calls": 4,
+    "tool_error_mode": "corrected",
+    "network": "none",
+    "cpu": 1,
+    "memory_gib": 1.0,
+    "sandbox_provider": "opensandbox",
+    "image": "atlas-uat-python:3.12",
+    "router_policy": "m.1.0",
+    "sandbox_timeout_minutes": 30,
+    "matrix_concurrency": 1,
+    "repetitions": 2,
+    "seed": 20261119,
+    "sampling_seed_supported": false
+  },
+  "execution_contract": {
+    "revision": "bplus-exec-3.1",
+    "supersedes": "bplus-exec-3.0",
+    "oracle_mode": "EXTERNAL_SANDBOX_ORACLE",
+    "acceptance": "static presence checks only; correctness is never self-graded",
+    "oracle_runner": "experiments.evaluation.sandboxed_oracle::run_hidden_tests_in_sandbox",
+    "scored_snapshot": "the exported workspace (artifacts.workspace_path), never the fixture",
+    "public_suite_separation": "the public suite is a different artifact from the hidden oracle",
+    "pre_claim_preflight": "run_live_preflight over the six production GoalRunOptions",
+    "export_identity": {
+      "archive": "artifacts.workspace_digest \u2014 the producer's sha256 of the transferred archive; recorded, not recomputable, never compared with a directory hash",
+      "directory": "directory_digest \u2014 computed by the host after export and before the oracle, recomputed at audit time",
+      "files": "workspace_files must equal the number of files the directory holds",
+      "same_object": "the runner's workspace_path and the session's must name the same directory",
+      "agreement": "the runner's and the session's archive digest must be the same value",
+      "provenance": "the directory identity must come from the runner; a value that exists only in the session has no source and is refused",
+      "fail_closed": "a missing directory identity, a changed directory, a count mismatch, a diverged path or a diverged archive digest stops the matrix"
+    },
+    "public_test_evidence": {
+      "source": "session.public_tests.runs \u2014 one entry per call, no top-level status",
+      "rule": "the last recorded run decides; a final record without a status is not the earlier PASS",
+      "not_run": "a suite that never ran is NOT_RUN and is never a pass",
+      "error": "an ERROR run leaves correctness unknown, it is not a failure and not a pass",
+      "completeness": "calls must equal the number of recorded runs; a call that returned no record leaves the last observation unknown and is INCOMPLETE",
+      "identity": "every run must name the frozen test id and command digest for its cell",
+      "order": "call_index must be the contiguous position of the record",
+      "outcome": "PASS must exit 0 and FAIL must exit non-zero; a contradiction is INVALID",
+      "required": "B+ always configures the public suite; NOT_CONFIGURED is refused",
+      "classification": "INCOMPLETE and INVALID are evidence-integrity stops; FAIL continues the matrix and is scored as a measured failure"
+    },
+    "v1_refusal": "live_preflight required a dynamic acceptance command; the B+ acceptance has none, and the oracle is a Host sandbox that runs after the run, so every cell was refused before the first model call",
+    "v2_refusal": "the audit compared the producer's archive digest with a directory hash and read a top-level public_tests.status that the producer never writes, so a cell whose independent oracle passed was recorded as an integrity failure"
+  },
+  "execution_contract_digest": "sha256:242fcef58a1f8e8b54a3caa48ebff958c85536bf3d4ce56339dc4d54e2b9e36e",
+  "superseded_executions": [
+    {
+      "plan_id": "stage-b-plus-diagnostic-canary-v1",
+      "plan_digest": "sha256:7ae71273eea29f489edc657ada9a26c834e178289ac6744807350d674dc53575",
+      "execution_head": "a4e1836b3953207db262d28dc4d58e32b66d2f35",
+      "executor_version": "bplus-executor-1.1",
+      "executor_digest": "sha256:4826d81acf1df64fa9754ba8f85fdf34600ff9ea4096fec8dc08b7f0ee138c73",
+      "claim": "CONSUMED",
+      "attempt_limit": 1,
+      "cells_planned": 6,
+      "cells_started": 1,
+      "cells_valid": 0,
+      "cells_not_run": 5,
+      "model_requests": 0,
+      "sandbox_creations": 0,
+      "oracle_executions": 0,
+      "process_exit": 4,
+      "raw_stop_reason": "PROVIDER_FAILURE",
+      "classification": "LIVE_PREFLIGHT_CONTRACT_MISMATCH",
+      "authorization_migrates": false
+    },
+    {
+      "plan_id": "stage-b-plus-diagnostic-canary-v2",
+      "plan_digest": "sha256:41fc36da78feb51a4fa8462b7901bd3f41c6573105ad0d93486bafde4ddd5046",
+      "execution_head": "106939ed470e84339cc53ae98b5a62800db8ab23",
+      "protocol_version": "bplus-2.1.0",
+      "protocol_digest": "sha256:5ab5d4787753429b95f096ff187175a7fa38bdaeac08f164808ba8ca39880154",
+      "executor_version": "bplus-executor-1.2",
+      "executor_digest": "sha256:1c2f1338fa02f2de961301193dcdb7df43ee54f2393e3f7383c70c0687146f71",
+      "claim": "CONSUMED",
+      "attempt_limit": 1,
+      "cells_planned": 6,
+      "cells_started": 1,
+      "cells_valid": 0,
+      "cells_not_run": 5,
+      "model_requests": 12,
+      "sandbox_creations": 2,
+      "oracle_executions": 1,
+      "process_exit": 4,
+      "raw_stop_reason": "EXPORT_INVALID",
+      "classification": "EXECUTOR_EVIDENCE_CONTRACT_MISMATCH",
+      "observed": {
+        "agent_success": true,
+        "public_tests_final": "PASS",
+        "independent_oracle": "PASS",
+        "delegation": "NO_PROPOSAL",
+        "system_tokens": 92097,
+        "estimated_cost_usd": 0.006837
+      },
+      "defects": [
+        "the export audit compared the producer's archive digest with a directory hash",
+        "the audit read a top-level public_tests.status the producer never writes"
+      ],
+      "authorization_migrates": false
+    }
+  ],
+  "s06_reference": {
+    "execution_head": "e0bc2ccd0e7e2ea0e5f8682f03e1cf47dde446b1",
+    "execution_freeze": "1.6",
+    "executor": "1.2.1",
+    "cells": 36,
+    "executor_passed": 30,
+    "goal_passed": 31,
+    "provider_requests": 432,
+    "system_tokens": 3032172,
+    "cost_usd": 0.18207,
+    "main_max_turns": 20,
+    "child_max_turns": 6,
+    "worker_profiles": [
+      "research_worker"
+    ],
+    "child_write_grants": {},
+    "proposals": 0,
+    "admissions": 0
+  },
+  "delegation_ladder": {
+    "L1_proposal": "the Main called delegate_tasks",
+    "L2_admission": "the Router admitted at least one worker",
+    "L3_worker_completion": "every admitted worker completed successfully",
+    "L4_handoff_delivery": "a handoff payload reached the Main",
+    "L5_main_continuation": "the Main edited or tested after the handoff",
+    "L6_goal_correctness": "public tests and the oracle passed"
+  },
+  "proposal_states": [
+    "NO_PROPOSAL",
+    "PROPOSAL_REJECTED",
+    "DELEGATE_ONE_ADMITTED",
+    "DELEGATE_PARALLEL_ADMITTED",
+    "ROUTER_RESULT_UNKNOWN"
+  ],
+  "primary_metrics": [
+    {
+      "id": "proposal_rate",
+      "numerator": "cells with at least one delegate_tasks call",
+      "denominator": "cells",
+      "missing": "0 only when delegate_tasks was on the surface; otherwise UNKNOWN"
+    },
+    {
+      "id": "valid_proposal_rate",
+      "numerator": "cells whose first proposal was admitted",
+      "denominator": "cells with a proposal",
+      "missing": "UNKNOWN when no proposal exists; never counted as a rejection"
+    },
+    {
+      "id": "admission_rate",
+      "numerator": "proposals the router admitted at least one child for",
+      "denominator": "proposals",
+      "missing": "N/A when no proposal exists; NO_PROPOSAL and PROPOSAL_REJECTED are separate"
+    },
+    {
+      "id": "worker_completion_rate",
+      "numerator": "admitted children that ended successfully",
+      "denominator": "admitted children",
+      "missing": "UNKNOWN when no child was admitted"
+    },
+    {
+      "id": "handoff_delivery_rate",
+      "numerator": "cells where a usable handoff reached the Main",
+      "denominator": "cells with a completed child",
+      "missing": "UNKNOWN when no child completed"
+    },
+    {
+      "id": "main_continuation_rate",
+      "numerator": "cells where the Main edited or tested after the handoff",
+      "denominator": "cells with a delivered handoff",
+      "missing": "UNKNOWN when no handoff was delivered"
+    },
+    {
+      "id": "goal_correctness_rate",
+      "numerator": "cells whose public suite and host oracle both passed",
+      "denominator": "cells",
+      "missing": "counted as FAIL, never dropped"
+    }
+  ],
+  "context_metrics": [
+    "main_peak_context_tokens",
+    "main_cumulative_input_tokens",
+    "main_cache_hit_tokens",
+    "main_cache_miss_tokens",
+    "main_completion_tokens",
+    "child_total_prompt_tokens",
+    "child_completion_tokens",
+    "system_total_tokens",
+    "worker_tool_calls",
+    "main_tool_calls",
+    "handoff_payload_chars",
+    "handoff_reference_count",
+    "context_projection_chars",
+    "first_delegation_turn",
+    "first_implementation_turn",
+    "main_continuation_after_handoff",
+    "wall_clock_seconds",
+    "cost_estimate_usd"
+  ],
+  "interpretation": [
+    {
+      "id": "I1",
+      "observation": "C1 > C0 on proposal_rate",
+      "reading": "disclosure alone can change whether a research worker is used",
+      "limit": "12 cells per arm; a direction, not a significance claim"
+    },
+    {
+      "id": "I2",
+      "observation": "C2 > C0 on proposal_rate",
+      "reading": "write-capable workers plus their native disclosure can change delegation",
+      "limit": "capability and disclosure are coupled: C2 discloses coding_worker, C0 discloses research_worker"
+    },
+    {
+      "id": "I3",
+      "observation": "C3 > C2 on proposal_rate",
+      "reading": "the derived card adds value beyond the prose enumeration on a coding worker",
+      "limit": "the two disclosures differ in contract detail, not in the presence of capability information"
+    },
+    {
+      "id": "I4",
+      "observation": "only C3 improves",
+      "reading": "possible interaction between capability and disclosure",
+      "limit": "an interaction cannot be separated from arm order at 24 cells"
+    },
+    {
+      "id": "I5",
+      "observation": "proposals rise but admissions do not",
+      "reading": "the bottleneck is proposal quality or the router, not disclosure",
+      "limit": "read the per-proposal reason codes before concluding"
+    },
+    {
+      "id": "I6",
+      "observation": "admissions rise but worker completion does not",
+      "reading": "the bottleneck is the worker contract, its tools or its budget",
+      "limit": "check child stop reasons and ownership denials"
+    },
+    {
+      "id": "I7",
+      "observation": "completion rises but handoff or continuation does not",
+      "reading": "the bottleneck is how results are projected into Main context",
+      "limit": "check handoff payload size and the preview bound"
+    },
+    {
+      "id": "I8",
+      "observation": "L1-L5 improve but L6 does not",
+      "reading": "no claim about final task performance may be made",
+      "limit": "L6 is correctness of the run and is never attributed to delegation"
+    },
+    {
+      "id": "I9",
+      "observation": "all four arms stay at NO_PROPOSAL",
+      "reading": "the capability hypothesis does not explain S06; task, model or decision policy is the next place to look",
+      "limit": "no arm may be declared best"
+    }
+  ],
+  "plans": {
+    "stage-b-plus-diagnostic-canary-v3": {
+      "plan_id": "stage-b-plus-diagnostic-canary-v3",
+      "scope": "CANARY_ONLY",
+      "tasks": [
+        "closure2-pipeline-migration"
+      ],
+      "arms": [
+        "C0",
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5"
+      ],
+      "repetitions": 1,
+      "cells_count": 6,
+      "cells": [
+        {
+          "cell_id": "canary.closure2-pipeline-migration.C0.r1",
+          "task_id": "closure2-pipeline-migration",
+          "arm_id": "C0",
+          "repetition": 1,
+          "round": 1,
+          "order": 1,
+          "scope": "CANARY_ONLY",
+          "plan_id": "stage-b-plus-diagnostic-canary-v3",
+          "is_benchmark_sample": false,
+          "execution_contract": "sha256:242fcef58a1f8e8b54a3caa48ebff958c85536bf3d4ce56339dc4d54e2b9e36e"
+        },
+        {
+          "cell_id": "canary.closure2-pipeline-migration.C1.r1",
+          "task_id": "closure2-pipeline-migration",
+          "arm_id": "C1",
+          "repetition": 1,
+          "round": 2,
+          "order": 2,
+          "scope": "CANARY_ONLY",
+          "plan_id": "stage-b-plus-diagnostic-canary-v3",
+          "is_benchmark_sample": false,
+          "execution_contract": "sha256:242fcef58a1f8e8b54a3caa48ebff958c85536bf3d4ce56339dc4d54e2b9e36e"
+        },
+        {
+          "cell_id": "canary.closure2-pipeline-migration.C2.r1",
+          "task_id": "closure2-pipeline-migration",
+          "arm_id": "C2",
+          "repetition": 1,
+          "round": 3,
+          "order": 3,
+          "scope": "CANARY_ONLY",
+          "plan_id": "stage-b-plus-diagnostic-canary-v3",
+          "is_benchmark_sample": false,
+          "execution_contract": "sha256:242fcef58a1f8e8b54a3caa48ebff958c85536bf3d4ce56339dc4d54e2b9e36e"
+        },
+        {
+          "cell_id": "canary.closure2-pipeline-migration.C3.r1",
+          "task_id": "closure2-pipeline-migration",
+          "arm_id": "C3",
+          "repetition": 1,
+          "round": 4,
+          "order": 4,
+          "scope": "CANARY_ONLY",
+          "plan_id": "stage-b-plus-diagnostic-canary-v3",
+          "is_benchmark_sample": false,
+          "execution_contract": "sha256:242fcef58a1f8e8b54a3caa48ebff958c85536bf3d4ce56339dc4d54e2b9e36e"
+        },
+        {
+          "cell_id": "canary.closure2-pipeline-migration.C4.r1",
+          "task_id": "closure2-pipeline-migration",
+          "arm_id": "C4",
+          "repetition": 1,
+          "round": 5,
+          "order": 5,
+          "scope": "CANARY_ONLY",
+          "plan_id": "stage-b-plus-diagnostic-canary-v3",
+          "is_benchmark_sample": false,
+          "execution_contract": "sha256:242fcef58a1f8e8b54a3caa48ebff958c85536bf3d4ce56339dc4d54e2b9e36e"
+        },
+        {
+          "cell_id": "canary.closure2-pipeline-migration.C5.r1",
+          "task_id": "closure2-pipeline-migration",
+          "arm_id": "C5",
+          "repetition": 1,
+          "round": 6,
+          "order": 6,
+          "scope": "CANARY_ONLY",
+          "plan_id": "stage-b-plus-diagnostic-canary-v3",
+          "is_benchmark_sample": false,
+          "execution_contract": "sha256:242fcef58a1f8e8b54a3caa48ebff958c85536bf3d4ce56339dc4d54e2b9e36e"
+        }
+      ],
+      "digest": "sha256:0b58ab2500325d11cf27763dd0d8dde8498d5bca9ca11f602e6e410a37e572f6",
+      "balance": {
+        "cells": 6,
+        "arms": [
+          "C0",
+          "C1",
+          "C2",
+          "C3",
+          "C4",
+          "C5"
+        ],
+        "tasks": [
+          "closure2-pipeline-migration"
+        ],
+        "each_task_meets_each_arm": true,
+        "each_arm_exactly_once_per_task": true,
+        "every_arm_run_equally_often": true,
+        "arm_cell_counts": {
+          "C0": 1,
+          "C1": 1,
+          "C2": 1,
+          "C3": 1,
+          "C4": 1,
+          "C5": 1
+        },
+        "first_arm_by_repetition": {
+          "1": "C0"
+        },
+        "first_arm_differs_across_repetitions": true,
+        "each_arm_in_each_round": null
+      },
+      "claim_namespace": "bplus-claim/stage-b-plus-diagnostic-canary-v3",
+      "runs_subdir": "runs/stage-b-plus/stage-b-plus-diagnostic-canary-v3",
+      "evidence_subdir": "evidence/stage-b-plus/stage-b-plus-diagnostic-canary-v3",
+      "is_benchmark_sample": false,
+      "nominal_token_capacity": 3000000,
+      "execution_contract": {
+        "revision": "bplus-exec-3.1",
+        "supersedes": "bplus-exec-3.0",
+        "oracle_mode": "EXTERNAL_SANDBOX_ORACLE",
+        "acceptance": "static presence checks only; correctness is never self-graded",
+        "oracle_runner": "experiments.evaluation.sandboxed_oracle::run_hidden_tests_in_sandbox",
+        "scored_snapshot": "the exported workspace (artifacts.workspace_path), never the fixture",
+        "public_suite_separation": "the public suite is a different artifact from the hidden oracle",
+        "pre_claim_preflight": "run_live_preflight over the six production GoalRunOptions",
+        "export_identity": {
+          "archive": "artifacts.workspace_digest \u2014 the producer's sha256 of the transferred archive; recorded, not recomputable, never compared with a directory hash",
+          "directory": "directory_digest \u2014 computed by the host after export and before the oracle, recomputed at audit time",
+          "files": "workspace_files must equal the number of files the directory holds",
+          "same_object": "the runner's workspace_path and the session's must name the same directory",
+          "agreement": "the runner's and the session's archive digest must be the same value",
+          "provenance": "the directory identity must come from the runner; a value that exists only in the session has no source and is refused",
+          "fail_closed": "a missing directory identity, a changed directory, a count mismatch, a diverged path or a diverged archive digest stops the matrix"
+        },
+        "public_test_evidence": {
+          "source": "session.public_tests.runs \u2014 one entry per call, no top-level status",
+          "rule": "the last recorded run decides; a final record without a status is not the earlier PASS",
+          "not_run": "a suite that never ran is NOT_RUN and is never a pass",
+          "error": "an ERROR run leaves correctness unknown, it is not a failure and not a pass",
+          "completeness": "calls must equal the number of recorded runs; a call that returned no record leaves the last observation unknown and is INCOMPLETE",
+          "identity": "every run must name the frozen test id and command digest for its cell",
+          "order": "call_index must be the contiguous position of the record",
+          "outcome": "PASS must exit 0 and FAIL must exit non-zero; a contradiction is INVALID",
+          "required": "B+ always configures the public suite; NOT_CONFIGURED is refused",
+          "classification": "INCOMPLETE and INVALID are evidence-integrity stops; FAIL continues the matrix and is scored as a measured failure"
+        },
+        "v1_refusal": "live_preflight required a dynamic acceptance command; the B+ acceptance has none, and the oracle is a Host sandbox that runs after the run, so every cell was refused before the first model call",
+        "v2_refusal": "the audit compared the producer's archive digest with a directory hash and read a top-level public_tests.status that the producer never writes, so a cell whose independent oracle passed was recorded as an integrity failure"
+      },
+      "execution_contract_digest": "sha256:242fcef58a1f8e8b54a3caa48ebff958c85536bf3d4ce56339dc4d54e2b9e36e",
+      "supersedes": "stage-b-plus-diagnostic-canary-v2",
+      "supersedes_record": {
+        "plan_id": "stage-b-plus-diagnostic-canary-v2",
+        "plan_digest": "sha256:41fc36da78feb51a4fa8462b7901bd3f41c6573105ad0d93486bafde4ddd5046",
+        "execution_head": "106939ed470e84339cc53ae98b5a62800db8ab23",
+        "protocol_version": "bplus-2.1.0",
+        "protocol_digest": "sha256:5ab5d4787753429b95f096ff187175a7fa38bdaeac08f164808ba8ca39880154",
+        "executor_version": "bplus-executor-1.2",
+        "executor_digest": "sha256:1c2f1338fa02f2de961301193dcdb7df43ee54f2393e3f7383c70c0687146f71",
+        "claim": "CONSUMED",
+        "attempt_limit": 1,
+        "cells_planned": 6,
+        "cells_started": 1,
+        "cells_valid": 0,
+        "cells_not_run": 5,
+        "model_requests": 12,
+        "sandbox_creations": 2,
+        "oracle_executions": 1,
+        "process_exit": 4,
+        "raw_stop_reason": "EXPORT_INVALID",
+        "classification": "EXECUTOR_EVIDENCE_CONTRACT_MISMATCH",
+        "observed": {
+          "agent_success": true,
+          "public_tests_final": "PASS",
+          "independent_oracle": "PASS",
+          "delegation": "NO_PROPOSAL",
+          "system_tokens": 92097,
+          "estimated_cost_usd": 0.006837
+        },
+        "defects": [
+          "the export audit compared the producer's archive digest with a directory hash",
+          "the audit read a top-level public_tests.status the producer never writes"
+        ],
+        "authorization_migrates": false
+      },
+      "execution_history": [
+        {
+          "plan_id": "stage-b-plus-diagnostic-canary-v1",
+          "plan_digest": "sha256:7ae71273eea29f489edc657ada9a26c834e178289ac6744807350d674dc53575",
+          "execution_head": "a4e1836b3953207db262d28dc4d58e32b66d2f35",
+          "executor_version": "bplus-executor-1.1",
+          "executor_digest": "sha256:4826d81acf1df64fa9754ba8f85fdf34600ff9ea4096fec8dc08b7f0ee138c73",
+          "claim": "CONSUMED",
+          "attempt_limit": 1,
+          "cells_planned": 6,
+          "cells_started": 1,
+          "cells_valid": 0,
+          "cells_not_run": 5,
+          "model_requests": 0,
+          "sandbox_creations": 0,
+          "oracle_executions": 0,
+          "process_exit": 4,
+          "raw_stop_reason": "PROVIDER_FAILURE",
+          "classification": "LIVE_PREFLIGHT_CONTRACT_MISMATCH",
+          "authorization_migrates": false
+        },
+        {
+          "plan_id": "stage-b-plus-diagnostic-canary-v2",
+          "plan_digest": "sha256:41fc36da78feb51a4fa8462b7901bd3f41c6573105ad0d93486bafde4ddd5046",
+          "execution_head": "106939ed470e84339cc53ae98b5a62800db8ab23",
+          "protocol_version": "bplus-2.1.0",
+          "protocol_digest": "sha256:5ab5d4787753429b95f096ff187175a7fa38bdaeac08f164808ba8ca39880154",
+          "executor_version": "bplus-executor-1.2",
+          "executor_digest": "sha256:1c2f1338fa02f2de961301193dcdb7df43ee54f2393e3f7383c70c0687146f71",
+          "claim": "CONSUMED",
+          "attempt_limit": 1,
+          "cells_planned": 6,
+          "cells_started": 1,
+          "cells_valid": 0,
+          "cells_not_run": 5,
+          "model_requests": 12,
+          "sandbox_creations": 2,
+          "oracle_executions": 1,
+          "process_exit": 4,
+          "raw_stop_reason": "EXPORT_INVALID",
+          "classification": "EXECUTOR_EVIDENCE_CONTRACT_MISMATCH",
+          "observed": {
+            "agent_success": true,
+            "public_tests_final": "PASS",
+            "independent_oracle": "PASS",
+            "delegation": "NO_PROPOSAL",
+            "system_tokens": 92097,
+            "estimated_cost_usd": 0.006837
+          },
+          "defects": [
+            "the export audit compared the producer's archive digest with a directory hash",
+            "the audit read a top-level public_tests.status the producer never writes"
+          ],
+          "authorization_migrates": false
+        }
+      ],
+      "authorization_migrates": false
+    },
+    "stage-b-plus-formal-matrix-v1": {
+      "plan_id": "stage-b-plus-formal-matrix-v1",
+      "scope": "FORMAL_MATRIX_ONLY",
+      "tasks": [
+        "closure2-pipeline-migration",
+        "closure2-plugin-migration",
+        "closure2-state-machine-refactor"
+      ],
+      "arms": [
+        "C0",
+        "C1",
+        "C2",
+        "C3"
+      ],
+      "repetitions": 2,
+      "cells_count": 24,
+      "cells": [
+        {
+          "cell_id": "closure2-pipeline-migration.C0.r1",
+          "task_id": "closure2-pipeline-migration",
+          "arm_id": "C0",
+          "repetition": 1,
+          "round": 1,
+          "order": 1
+        },
+        {
+          "cell_id": "closure2-state-machine-refactor.C1.r1",
+          "task_id": "closure2-state-machine-refactor",
+          "arm_id": "C1",
+          "repetition": 1,
+          "round": 1,
+          "order": 2
+        },
+        {
+          "cell_id": "closure2-plugin-migration.C2.r1",
+          "task_id": "closure2-plugin-migration",
+          "arm_id": "C2",
+          "repetition": 1,
+          "round": 1,
+          "order": 3
+        },
+        {
+          "cell_id": "closure2-pipeline-migration.C1.r1",
+          "task_id": "closure2-pipeline-migration",
+          "arm_id": "C1",
+          "repetition": 1,
+          "round": 2,
+          "order": 4
+        },
+        {
+          "cell_id": "closure2-state-machine-refactor.C2.r1",
+          "task_id": "closure2-state-machine-refactor",
+          "arm_id": "C2",
+          "repetition": 1,
+          "round": 2,
+          "order": 5
+        },
+        {
+          "cell_id": "closure2-plugin-migration.C3.r1",
+          "task_id": "closure2-plugin-migration",
+          "arm_id": "C3",
+          "repetition": 1,
+          "round": 2,
+          "order": 6
+        },
+        {
+          "cell_id": "closure2-pipeline-migration.C2.r1",
+          "task_id": "closure2-pipeline-migration",
+          "arm_id": "C2",
+          "repetition": 1,
+          "round": 3,
+          "order": 7
+        },
+        {
+          "cell_id": "closure2-state-machine-refactor.C3.r1",
+          "task_id": "closure2-state-machine-refactor",
+          "arm_id": "C3",
+          "repetition": 1,
+          "round": 3,
+          "order": 8
+        },
+        {
+          "cell_id": "closure2-plugin-migration.C0.r1",
+          "task_id": "closure2-plugin-migration",
+          "arm_id": "C0",
+          "repetition": 1,
+          "round": 3,
+          "order": 9
+        },
+        {
+          "cell_id": "closure2-pipeline-migration.C3.r1",
+          "task_id": "closure2-pipeline-migration",
+          "arm_id": "C3",
+          "repetition": 1,
+          "round": 4,
+          "order": 10
+        },
+        {
+          "cell_id": "closure2-state-machine-refactor.C0.r1",
+          "task_id": "closure2-state-machine-refactor",
+          "arm_id": "C0",
+          "repetition": 1,
+          "round": 4,
+          "order": 11
+        },
+        {
+          "cell_id": "closure2-plugin-migration.C1.r1",
+          "task_id": "closure2-plugin-migration",
+          "arm_id": "C1",
+          "repetition": 1,
+          "round": 4,
+          "order": 12
+        },
+        {
+          "cell_id": "closure2-plugin-migration.C1.r2",
+          "task_id": "closure2-plugin-migration",
+          "arm_id": "C1",
+          "repetition": 2,
+          "round": 1,
+          "order": 13
+        },
+        {
+          "cell_id": "closure2-pipeline-migration.C2.r2",
+          "task_id": "closure2-pipeline-migration",
+          "arm_id": "C2",
+          "repetition": 2,
+          "round": 1,
+          "order": 14
+        },
+        {
+          "cell_id": "closure2-state-machine-refactor.C3.r2",
+          "task_id": "closure2-state-machine-refactor",
+          "arm_id": "C3",
+          "repetition": 2,
+          "round": 1,
+          "order": 15
+        },
+        {
+          "cell_id": "closure2-plugin-migration.C2.r2",
+          "task_id": "closure2-plugin-migration",
+          "arm_id": "C2",
+          "repetition": 2,
+          "round": 2,
+          "order": 16
+        },
+        {
+          "cell_id": "closure2-pipeline-migration.C3.r2",
+          "task_id": "closure2-pipeline-migration",
+          "arm_id": "C3",
+          "repetition": 2,
+          "round": 2,
+          "order": 17
+        },
+        {
+          "cell_id": "closure2-state-machine-refactor.C0.r2",
+          "task_id": "closure2-state-machine-refactor",
+          "arm_id": "C0",
+          "repetition": 2,
+          "round": 2,
+          "order": 18
+        },
+        {
+          "cell_id": "closure2-plugin-migration.C3.r2",
+          "task_id": "closure2-plugin-migration",
+          "arm_id": "C3",
+          "repetition": 2,
+          "round": 3,
+          "order": 19
+        },
+        {
+          "cell_id": "closure2-pipeline-migration.C0.r2",
+          "task_id": "closure2-pipeline-migration",
+          "arm_id": "C0",
+          "repetition": 2,
+          "round": 3,
+          "order": 20
+        },
+        {
+          "cell_id": "closure2-state-machine-refactor.C1.r2",
+          "task_id": "closure2-state-machine-refactor",
+          "arm_id": "C1",
+          "repetition": 2,
+          "round": 3,
+          "order": 21
+        },
+        {
+          "cell_id": "closure2-plugin-migration.C0.r2",
+          "task_id": "closure2-plugin-migration",
+          "arm_id": "C0",
+          "repetition": 2,
+          "round": 4,
+          "order": 22
+        },
+        {
+          "cell_id": "closure2-pipeline-migration.C1.r2",
+          "task_id": "closure2-pipeline-migration",
+          "arm_id": "C1",
+          "repetition": 2,
+          "round": 4,
+          "order": 23
+        },
+        {
+          "cell_id": "closure2-state-machine-refactor.C2.r2",
+          "task_id": "closure2-state-machine-refactor",
+          "arm_id": "C2",
+          "repetition": 2,
+          "round": 4,
+          "order": 24
+        }
+      ],
+      "digest": "sha256:ab4d0e509962885c9a24d981446c4697f00e794b6b03e5a5d9bf42cfe91aee72",
+      "balance": {
+        "cells": 24,
+        "arms": [
+          "C0",
+          "C1",
+          "C2",
+          "C3"
+        ],
+        "tasks": [
+          "closure2-pipeline-migration",
+          "closure2-state-machine-refactor",
+          "closure2-plugin-migration"
+        ],
+        "each_task_meets_each_arm": true,
+        "each_arm_exactly_once_per_task": true,
+        "every_arm_run_equally_often": true,
+        "arm_cell_counts": {
+          "C0": 6,
+          "C1": 6,
+          "C2": 6,
+          "C3": 6
+        },
+        "first_arm_by_repetition": {
+          "1": "C0",
+          "2": "C1"
+        },
+        "first_arm_differs_across_repetitions": true,
+        "each_arm_in_each_round": null
+      },
+      "claim_namespace": "bplus-claim/stage-b-plus-formal-matrix-v1",
+      "runs_subdir": "runs/stage-b-plus/stage-b-plus-formal-matrix-v1",
+      "evidence_subdir": "evidence/stage-b-plus/stage-b-plus-formal-matrix-v1",
+      "is_benchmark_sample": true,
+      "nominal_token_capacity": 12000000,
+      "execution_contract": {
+        "revision": "bplus-exec-3.1",
+        "supersedes": "bplus-exec-3.0",
+        "oracle_mode": "EXTERNAL_SANDBOX_ORACLE",
+        "acceptance": "static presence checks only; correctness is never self-graded",
+        "oracle_runner": "experiments.evaluation.sandboxed_oracle::run_hidden_tests_in_sandbox",
+        "scored_snapshot": "the exported workspace (artifacts.workspace_path), never the fixture",
+        "public_suite_separation": "the public suite is a different artifact from the hidden oracle",
+        "pre_claim_preflight": "run_live_preflight over the six production GoalRunOptions",
+        "export_identity": {
+          "archive": "artifacts.workspace_digest \u2014 the producer's sha256 of the transferred archive; recorded, not recomputable, never compared with a directory hash",
+          "directory": "directory_digest \u2014 computed by the host after export and before the oracle, recomputed at audit time",
+          "files": "workspace_files must equal the number of files the directory holds",
+          "same_object": "the runner's workspace_path and the session's must name the same directory",
+          "agreement": "the runner's and the session's archive digest must be the same value",
+          "provenance": "the directory identity must come from the runner; a value that exists only in the session has no source and is refused",
+          "fail_closed": "a missing directory identity, a changed directory, a count mismatch, a diverged path or a diverged archive digest stops the matrix"
+        },
+        "public_test_evidence": {
+          "source": "session.public_tests.runs \u2014 one entry per call, no top-level status",
+          "rule": "the last recorded run decides; a final record without a status is not the earlier PASS",
+          "not_run": "a suite that never ran is NOT_RUN and is never a pass",
+          "error": "an ERROR run leaves correctness unknown, it is not a failure and not a pass",
+          "completeness": "calls must equal the number of recorded runs; a call that returned no record leaves the last observation unknown and is INCOMPLETE",
+          "identity": "every run must name the frozen test id and command digest for its cell",
+          "order": "call_index must be the contiguous position of the record",
+          "outcome": "PASS must exit 0 and FAIL must exit non-zero; a contradiction is INVALID",
+          "required": "B+ always configures the public suite; NOT_CONFIGURED is refused",
+          "classification": "INCOMPLETE and INVALID are evidence-integrity stops; FAIL continues the matrix and is scored as a measured failure"
+        },
+        "v1_refusal": "live_preflight required a dynamic acceptance command; the B+ acceptance has none, and the oracle is a Host sandbox that runs after the run, so every cell was refused before the first model call",
+        "v2_refusal": "the audit compared the producer's archive digest with a directory hash and read a top-level public_tests.status that the producer never writes, so a cell whose independent oracle passed was recorded as an integrity failure"
+      },
+      "execution_contract_digest": "sha256:242fcef58a1f8e8b54a3caa48ebff958c85536bf3d4ce56339dc4d54e2b9e36e",
+      "supersedes": null,
+      "supersedes_record": null,
+      "execution_history": [],
+      "authorization_migrates": false
+    }
+  },
+  "authorization": {
+    "state": "PENDING_OWNER_APPROVAL",
+    "live_execution_authorized": false,
+    "cells_allowed": 0,
+    "deepseek_calls_allowed": 0,
+    "sandboxes_allowed": 0,
+    "reuses_s06_or_s08_balance": false
+  }
+}

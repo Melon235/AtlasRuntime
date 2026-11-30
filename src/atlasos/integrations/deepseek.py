@@ -7,11 +7,13 @@ inferred from prompt length unless the provider itself reported the split.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import time
 from collections.abc import AsyncIterator, Callable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 
 from anycode.plugins.registry import register_provider_factory
 from anycode.providers._openai_compat import (
@@ -107,6 +109,25 @@ DEFAULT_BASE_URL = "https://api.deepseek.com"
 DEFAULT_MODEL = "deepseek-chat"
 
 
+class _ClientRetryOptions(TypedDict, total=False):
+    max_retries: int
+
+
+def measure_request_context(messages: list[LLMMessage], options: LLMChatOptions) -> dict[str, Any]:
+    """Measure the mapped provider context, before HTTP encoding and without storing its text."""
+    tools = [map_tool_def(tool) for tool in (options.tools or ())]
+    payload = json.dumps(
+        {"messages": map_messages(messages, options.system_prompt), "tools": tools},
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return {
+        "mapped_context_json_bytes": len(payload),
+        "mapped_context_sha256": hashlib.sha256(payload).hexdigest(),
+        "stable_prefix_sha256": stable_prefix_hash(options.system_prompt, options.tools),
+    }
+
+
 def _load_dotenv(dotenv_path: str | Path | None = None) -> None:
     """Load ``.env`` (default: nearest to this module); real environment variables win."""
 
@@ -162,10 +183,12 @@ class DeepSeekAdapter:
         client: Any,
         model: str = DEFAULT_MODEL,
         on_call: Callable[[InferenceObservation], None] | None = None,
+        require_reported_usage: bool = False,
     ) -> None:
         self._client = client
         self._model = model
         self._on_call = on_call
+        self._require_reported_usage = require_reported_usage
 
     @property
     def name(self) -> str:
@@ -177,6 +200,9 @@ class DeepSeekAdapter:
         env: Mapping[str, str] | None = None,
         *,
         on_call: Callable[[InferenceObservation], None] | None = None,
+        max_retries: int | None = None,
+        model: str | None = None,
+        require_reported_usage: bool = False,
     ) -> DeepSeekAdapter:
         if env is None:
             _load_dotenv()
@@ -189,14 +215,19 @@ class DeepSeekAdapter:
 
         from openai import AsyncOpenAI
 
+        retry_options: _ClientRetryOptions = {}
+        if max_retries is not None:
+            retry_options["max_retries"] = max_retries
         client = AsyncOpenAI(
             api_key=api_key,
             base_url=values.get("DEEPSEEK_BASE_URL", DEFAULT_BASE_URL),
+            **retry_options,
         )
         return cls(
             client=client,
-            model=values.get("DEEPSEEK_MODEL", DEFAULT_MODEL),
+            model=model or values.get("DEEPSEEK_MODEL", DEFAULT_MODEL),
             on_call=on_call,
+            require_reported_usage=require_reported_usage,
         )
 
     async def chat(
@@ -227,7 +258,20 @@ class DeepSeekAdapter:
         latency_ms = (time.perf_counter() - started) * 1000.0
 
         content, stop_reason, fallback = parse_chat_response(completion)
-        usage = self._normalize_usage(getattr(completion, "usage", None), latency_ms, fallback)
+        raw_usage = getattr(completion, "usage", None)
+        if self._require_reported_usage:
+            mapping = _usage_mapping(raw_usage)
+            if mapping is None or mapping.get("completion_tokens") is None:
+                raise UsageParseError("provider did not report complete token usage")
+            usage = parse_usage(mapping, latency_ms=latency_ms)
+            if (
+                usage.cache_hit_tokens is not None
+                and usage.cache_miss_tokens is not None
+                and usage.cache_hit_tokens + usage.cache_miss_tokens != usage.prompt_tokens
+            ):
+                raise UsageParseError("provider cache counters do not reconcile with prompt usage")
+        else:
+            usage = self._normalize_usage(raw_usage, latency_ms, fallback)
         if self._on_call is not None:
             self._on_call(
                 InferenceObservation(
@@ -255,7 +299,15 @@ class DeepSeekAdapter:
         """Non-incremental fallback: one text event followed by the final response."""
 
         async def _generate() -> AsyncIterator[StreamEvent]:
-            response = await self.chat(messages, options)
+            try:
+                response = await self.chat(messages, options)
+            except Exception as error:  # noqa: BLE001 - terminal event prevents a second request
+                if not self._require_reported_usage:
+                    raise
+                # AnyCode may fall back to chat after a raised startup exception. A terminal
+                # provider error event instead settles this one attempt without issuing another.
+                yield StreamEvent(type="error", data=error)
+                return
             for block in response.content:
                 if isinstance(block, TextBlock) and block.text:
                     yield StreamEvent(type="text", data=block.text)
