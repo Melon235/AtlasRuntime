@@ -1,6 +1,6 @@
 # AtlasRuntime
 
-**面向软件工程工作流的上下文感知与可靠执行运行时**
+**面向软件工程工作流的上下文感知与可靠执行Runtime**
 
 简体中文 | [English](README.en.md)
 
