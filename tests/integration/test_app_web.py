@@ -40,7 +40,9 @@ def test_pages_and_history_are_local_projections(tmp_path: Path) -> None:
     assert client.get("/api/health").json()["ok"] is True
     index = client.get("/")
     assert index.status_code == 200
-    assert "AtlasOS" in index.text
+    assert "<title>AtlasRuntime · 工作台</title>" in index.text
+    assert 'class="brand">Atlas<span>Runtime</span> 工作台</div>' in index.text
+    assert client.get("/openapi.json").json()["info"]["title"] == "AtlasRuntime"
     # The approval UI must not contain an automatic approval request.
     assert "setInterval" not in index.text
     runs = client.get("/api/runs")

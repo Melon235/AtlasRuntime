@@ -235,6 +235,8 @@ def test_every_view_endpoint_answers(tmp_path: Path) -> None:
     page = client.get("/replay")
     assert page.status_code == 200
     assert "AtlasRuntime" in page.text
+    assert "<title>AtlasRuntime · 历史回放</title>" in page.text
+    assert 'class="brand">Atlas<span>Runtime</span></div>' in page.text
     assert "/api/replay/runs" in page.text
     # The workbench must not contain a submission form or an auto-approval loop.
     assert "setInterval" not in page.text

@@ -1,4 +1,4 @@
-"""Loopback-first FastAPI/SSE interaction layer for AtlasOS."""
+"""Loopback-first FastAPI/SSE interaction layer for AtlasRuntime Workbench."""
 
 from __future__ import annotations
 
@@ -76,7 +76,7 @@ def create_app(
     if not any(root.path.resolve() == runs_root for root in pinned):
         live_root = EvidenceRoot(label=LIVE_ROOT_LABEL, path=runs_root)
     replay_service = ReplayService(pinned, live_root=live_root)
-    app = FastAPI(title="AtlasOS", version=__version__)
+    app = FastAPI(title="AtlasRuntime", version=__version__)
     #: Read-only handles for tests and for a future admin view. Neither grants authority.
     app.state.runs_root = runs_root
     app.state.service = service
