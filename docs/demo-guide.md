@@ -1,6 +1,6 @@
-# Workbench demo
+# AtlasRuntime Workbench demo
 
-English | [中文项目首页](../README.zh-CN.md)
+[中文项目首页](../README.md) | [English README](../README.en.md)
 
 The walkthrough runs AtlasRuntime's deterministic Provider against a disposable Git workspace in real OpenSandbox. It uses no external model requests. The fixture exercises the coding workflow with predictable tool calls. Model quality is outside the demo's scope.
 
@@ -30,7 +30,6 @@ foreach ($name in 'demo-direct', 'demo-dynamic') {
     git -C $workspace -c user.name='AtlasRuntime Demo' -c user.email=demo@example.invalid commit -m 'Demo baseline'
 }
 $env:ATLASOS_WORKSPACE_ROOTS = $demoRoot
-$env:ATLASOS_SANDBOX_ENDPOINT = '127.0.0.1:8080'
 $env:NO_PROXY = "127.0.0.1,localhost,$env:NO_PROXY"
 $env:ATLASOS_DETERMINISTIC_DELAY = '2.5'
 .\.venv\Scripts\atlas.exe web --provider deterministic --host 127.0.0.1 --port 8871 --runs-root .atlas-demo/runs
