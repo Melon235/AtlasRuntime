@@ -2,7 +2,8 @@
 (() => {
   "use strict";
   const words = {
-    "offline_substitute":"Deterministic Execution · 无真实 Provider", "normal_run":"Workbench run · Provider provenance unknown", "historical_replay":"Historical Replay",
+    "offline_substitute":"确定性执行 · 无真实 Provider", "normal_run":"工作台运行 · Provider 来源未记录", "historical_replay":"历史回放",
+    "Deterministic Execution · no real Provider":"确定性执行 · 无真实 Provider", "Workbench run · Provider provenance unknown":"工作台运行 · Provider 来源未记录",
     "Overview":"总览", "Trace":"执行轨迹", "Context":"上下文", "Mode Guide":"模式指南", "Tools & Approvals":"工具与审批",
     "Unknown":"未知", "N/A":"不适用", "Not captured":"未记录", "Copy":"复制", "Copied":"已复制", "Copy failed":"复制失败，请手动选择",
     "Technical identity":"技术身份", "Duration":"耗时", "Source":"来源", "Consumer":"消费者", "Producer":"生产者", "Required":"必需", "Scope":"范围", "Version":"版本", "Kind":"类型", "State":"状态", "Role":"角色", "Objective":"目标",
@@ -16,6 +17,7 @@
     "Review exact local action":"核对本地动作", "Target":"目标", "Value to write":"待写入内容", "Effect":"影响", "Local input is visible for review. Do not enter secrets.":"本地输入会显示供审批，请勿输入秘密。", "Operation details unavailable; inspect trusted Host records before approving.":"未公开操作详情；批准前需核对可信 Host 记录。",
   };
   const zh = {
+    "offline_substitute":"Deterministic Execution · no real Provider", "normal_run":"Workbench run · Provider provenance unknown", "historical_replay":"Historical Replay",
     "已核验":"Verified", "未满足":"Not satisfied", "无":"None", "只读":"Read only", "选择运行…":"Select run…", "全部节点":"All nodes", "全部请求":"All requests", "刷新运行":"Refresh runs", "加载中…":"Loading…", "读取失败":"Read failed",
     "Historical Replay · 真实归档":"Historical Replay · archived real run", "Offline substitute · 离线替身":"Offline substitute · local deterministic run", "Workbench run · 正常运行":"Workbench run · normal execution",
     "正在读取受控运行记录…":"Reading indexed run records…", "SSE · 连接中":"SSE · connecting", "SSE · 已连接":"SSE · connected", "SSE · 终态已保存":"SSE · terminal state saved", "SSE · 连接中断 / 重连":"SSE · disconnected / reconnecting", "游标失效，请刷新运行记录。":"Cursor expired. Refresh the run.",

@@ -169,7 +169,7 @@ def create_app(
         from atlasos.app.tool_governance import local_host
 
         if "local-tools" in workbench.profiles:
-            raise ValueError("duplicate local local tool profile")
+            raise ValueError("duplicate local tool profile")
         workbench.profiles["local-tools"] = WorkbenchProfile(
             "local-tools",
             "main_direct",

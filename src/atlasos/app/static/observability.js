@@ -8,7 +8,7 @@
     main_direct:"Main-driven Direct", main_dynamic:"Main-driven Dynamic"};
   const labels = {yes:"已核验", no:"未满足", unknown:"Unknown", na:"N/A", not_captured:"Not captured"};
   const sourceNames = {historical_replay:"Historical Replay · 真实归档",
-    offline_substitute:"Deterministic Execution · 无真实 Provider", normal_run:"Workbench run · Provider provenance unknown"};
+    offline_substitute:"Deterministic Execution · no real Provider", normal_run:"Workbench run · Provider provenance unknown"};
   const params = new URLSearchParams(location.search);
   let view = params.get("view") || "overview", selected = params.get("node") || "";
   let selectedRequest = params.get("request") || "";
