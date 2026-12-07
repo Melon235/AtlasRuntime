@@ -1,15 +1,15 @@
 # 公共产品 CI
 
-本地配置为 [ci.yml](../../.github/workflows/ci.yml)，远端尚未执行。Windows + Python 3.12，依赖由 `uv.lock` 锁定，uv bootstrap 为 0.13.6。
+本地配置为 [ci.yml](../../.github/workflows/ci.yml)，远端运行结果以对应提交的 Actions 为准。Windows + Python 3.12，依赖由 `uv.lock` 锁定，uv bootstrap 为 0.13.6。
 
 ```sh
 uv sync --locked --python 3.12 --extra app --extra mcp --extra dev --extra sandbox
 uv run --no-sync python tools/public_ci.py quality --output public-checks/quality
-uv run --no-sync python tools/public_ci.py tests --output public-checks/tests
-uv build --out-dir public-checks/dist
+uv run --no-sync python tools/public_ci.py tests --output <checkout 外的全新绝对路径>
+uv build --build-constraints <包含 hatchling==1.32.4 的约束文件> --out-dir public-checks/dist
 ```
 
-输出目录必须尚不存在。离线机器给安装 / 构建加 `--offline`，缓存缺失则失败，不能改锁定版本或假称安装成功。
+测试输出目录必须位于 Runtime checkout 外且尚不存在；runner 将其 work 子目录用作 pytest basetemp。公共 CI 使用规范化 RUNNER_TEMP 下的 UUID 子目录，验证外部路径后通过 GITHUB_ENV 传给 Summary 与明确文件上传列表，保留测试进程退出码。禁止上传 work/ 内的完整运行记录。构建保持此前实际 hatchling 1.32.4，并记录两个制品 SHA-256。其他输出目录也必须尚不存在。离线机器给安装 / 构建加 `--offline`，缓存缺失则失败，不能改锁定版本或假称安装成功。
 
 当前产品树执行 Ruff、格式和 Pyright（src / tests）。原 20 文件历史质量合同保存在开发归档；文件不属于 main 当前树，公共 CI 不声称核验它们，也不扩大风格排除。
 `tools/public_ci.py` 仅抽取既有隔离环境和网络阻断辅助函数，不导入完整 release_gate 或历史评测器。

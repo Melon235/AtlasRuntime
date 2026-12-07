@@ -24,6 +24,7 @@ jobs:
       ATLASOS_RUN_LIVE_TESTS: "0"
       ATLASOS_RUN_LIVE_SANDBOX: "0"
       UV_PYTHON_DOWNLOADS: never
+      ATLAS_TEST_OUTPUT: public-checks/not-run
     steps:
       - uses: actions/checkout@v4
         env:
@@ -46,9 +47,23 @@ jobs:
       - name: Product lint, formatting and types
         run: .venv/Scripts/python tools/public_ci.py quality --output public-checks/quality
       - name: Offline product and security tests
-        run: .venv/Scripts/python tools/public_ci.py tests --output public-checks/tests
+        run: |
+          $testOutput = & .venv/Scripts/python -c "import os, uuid; from pathlib import Path; root = Path.cwd().resolve(); base = Path(os.environ['RUNNER_TEMP']).resolve(strict=True); out = base / ('at-' + uuid.uuid4().hex[:12]); assert base.is_dir() and out.is_absolute() and not out.is_relative_to(root), 'CI scratch must be outside checkout'; assert '/tmp/' not in out.as_posix() and not out.exists(), 'CI scratch must be fresh and avoid literal /tmp/'; print(out)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "ATLAS_TEST_OUTPUT=$testOutput" >> $env:GITHUB_ENV
+          & .venv/Scripts/python tools/public_ci.py tests --output $testOutput
+          $testExit = $LASTEXITCODE
+          exit $testExit
       - name: Build distribution
-        run: uv build --out-dir public-checks/dist
+        run: |
+          'hatchling==1.32.4' | Set-Content public-checks/build-constraints.txt
+          uv build --build-constraints public-checks/build-constraints.txt --out-dir public-checks/dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $sums = foreach ($name in @('atlasos-0.2.0-py3-none-any.whl', 'atlasos-0.2.0.tar.gz')) {
+            $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path public-checks/dist $name)).Hash.ToLowerInvariant()
+            "$digest  $name"
+          }
+          $sums | Set-Content public-checks/dist/SHA256SUMS
       - name: Install wheel in an independent environment
         run: |
           uv export --locked --extra app --extra mcp --no-dev --no-emit-project --format requirements-txt --output-file public-checks/requirements.txt
@@ -70,8 +85,8 @@ jobs:
         run: |
           '### Windows product coverage' >> $env:GITHUB_STEP_SUMMARY
           'A skipped symlink test fails this check. Previous Owner evidence does not replace this CI run.' >> $env:GITHUB_STEP_SUMMARY
-          if (Test-Path public-checks/tests/result.json) {
-            Get-Content public-checks/tests/result.json >> $env:GITHUB_STEP_SUMMARY
+          if (Test-Path (Join-Path $env:ATLAS_TEST_OUTPUT result.json)) {
+            Get-Content (Join-Path $env:ATLAS_TEST_OUTPUT result.json) >> $env:GITHUB_STEP_SUMMARY
           } else {
             'Tests did not finish; no passing result is available.' >> $env:GITHUB_STEP_SUMMARY
           }
@@ -80,11 +95,19 @@ jobs:
         with:
           name: windows-product-checks
           path: |
-            public-checks/quality/*.json
-            public-checks/quality/*.log
-            public-checks/tests/*.json
-            public-checks/tests/*.jsonl
-            public-checks/tests/*.xml
-            public-checks/tests/*.log
+            public-checks/quality/environment.json
+            public-checks/quality/commands.json
+            public-checks/quality/ruff.log
+            public-checks/quality/format.log
+            public-checks/quality/pyright.log
+            ${{ env.ATLAS_TEST_OUTPUT }}/environment.json
+            ${{ env.ATLAS_TEST_OUTPUT }}/commands.json
+            ${{ env.ATLAS_TEST_OUTPUT }}/collection.json
+            ${{ env.ATLAS_TEST_OUTPUT }}/result.json
+            ${{ env.ATLAS_TEST_OUTPUT }}/phases.jsonl
+            ${{ env.ATLAS_TEST_OUTPUT }}/junit.xml
+            ${{ env.ATLAS_TEST_OUTPUT }}/pytest.log
+            ${{ env.ATLAS_TEST_OUTPUT }}/network-denials.log
+            public-checks/dist/SHA256SUMS
             public-checks/installed-smoke/result.json
           if-no-files-found: warn
