@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="664" viewBox="0 0 400 664" role="img" aria-labelledby="t"><title id="t">05  注入前优化</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#087f8c"/></marker></defs><style>text{font-family:Arial,Helvetica,sans-serif;fill:#17324f}.b{font-size:22px;font-weight:600}.n{font-size:16px;fill:#65758a}</style><rect x="1" y="1" width="398" height="662" rx="14" fill="#f7fafc" stroke="#d5dfe9"/><path d="M24 29H55" stroke="#087f8c" stroke-width="4"/>
+<text x="24" y="64" text-anchor="start" class="b" style="font-size:20px">05  注入前优化</text>
+<rect x="24" y="94" width="352" height="68" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="124" text-anchor="middle" class="b" style="font-size:22px">任务范围选择</text>
+<text x="200.0" y="147" text-anchor="middle" class="n" style="font-size:16px">相关且已授权的内容</text>
+<path d="M 200 162 L 200 183" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<rect x="24" y="185" width="352" height="68" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="215" text-anchor="middle" class="b" style="font-size:22px">可选 Transform</text>
+<text x="200.0" y="238" text-anchor="middle" class="n" style="font-size:16px">Identity / 精确重复块去重</text>
+<path d="M 200 253 L 200 274" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<rect x="24" y="276" width="352" height="68" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="306" text-anchor="middle" class="b" style="font-size:22px">稳定渲染</text>
+<text x="200.0" y="329" text-anchor="middle" class="n" style="font-size:16px">稳定前缀 + 有序动态尾部</text>
+<rect x="24" y="391" width="352" height="68" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="421" text-anchor="middle" class="b" style="font-size:22px">渐进式工具披露</text>
+<text x="200.0" y="444" text-anchor="middle" class="n" style="font-size:16px">精简原生工具面 + 搜索结果</text>
+<rect x="24" y="501" width="352" height="68" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="531" text-anchor="middle" class="b" style="font-size:22px">最终模型输入</text>
+<text x="200.0" y="554" text-anchor="middle" class="n" style="font-size:16px">上下文 + 消息 + 工具面</text>
+<path d="M 200 459 L 200 501" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<path d="M 376 310 L 388 310 L 388 535 L 376 535" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<text x="24" y="598" text-anchor="start" class="n" style="font-size:16px">上下文与工具各自接线。</text>
+<text x="24" y="620" text-anchor="start" class="n" style="font-size:16px">按实际入口组合。</text>
+<text x="24" y="642" text-anchor="start" class="n" style="font-size:16px">Provider 缓存仍由外部管理。</text>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="723" viewBox="0 0 400 723" role="img" aria-labelledby="t"><title id="t">已验证的工程成果</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#087f8c"/></marker></defs><style>text{font-family:Arial,Helvetica,sans-serif;fill:#17324f}.b{font-size:22px;font-weight:600}.n{font-size:16px;fill:#65758a}</style><rect x="1" y="1" width="398" height="721" rx="14" fill="#f7fafc" stroke="#d5dfe9"/><path d="M24 29H55" stroke="#087f8c" stroke-width="4"/>
+<text x="24" y="64" text-anchor="start" class="b" style="font-size:20px">已验证的工程成果</text>
+<rect x="24" y="94" width="352" height="98" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="124" text-anchor="middle" class="b" style="font-size:22px">9 / 10</text>
+<text x="200.0" y="147" text-anchor="middle" class="n" style="font-size:16px">已知资料缺口条件通过</text>
+<text x="200" y="175" text-anchor="middle" class="n" style="font-size:16px">WP0 定向复验</text>
+<rect x="24" y="214" width="352" height="98" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="244" text-anchor="middle" class="b" style="font-size:22px">11 / 12</text>
+<text x="200.0" y="267" text-anchor="middle" class="n" style="font-size:16px">独立 Oracle 通过</text>
+<text x="200" y="295" text-anchor="middle" class="n" style="font-size:16px">包含 2 项成功正控</text>
+<rect x="24" y="334" width="352" height="98" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="364" text-anchor="middle" class="b" style="font-size:22px">12 / 12</text>
+<text x="200.0" y="387" text-anchor="middle" class="n" style="font-size:16px">新计划解析与准入</text>
+<text x="200" y="415" text-anchor="middle" class="n" style="font-size:16px">真实 Planner 请求</text>
+<rect x="24" y="454" width="352" height="98" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="484" text-anchor="middle" class="b" style="font-size:22px">155 / 155</text>
+<text x="200.0" y="507" text-anchor="middle" class="n" style="font-size:16px">产品测试通过</text>
+<text x="200" y="535" text-anchor="middle" class="n" style="font-size:16px">v0.2.0 公共 Windows CI</text>
+<rect x="24" y="586" width="352" height="68" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="616" text-anchor="middle" class="b" style="font-size:22px">21/21 固定资料 · 11/11 前驱绑定</text>
+<text x="200.0" y="639" text-anchor="middle" class="n" style="font-size:16px">WP0 正文交付义务</text>
+<text x="24" y="684" text-anchor="start" class="n" style="font-size:16px">已知条件的诊断结果，不代表</text>
+<text x="24" y="706" text-anchor="start" class="n" style="font-size:16px">总体成功率或严格因果提升。</text>
+</svg>

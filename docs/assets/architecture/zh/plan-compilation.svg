@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="488" viewBox="0 0 800 488" role="img" aria-labelledby="title desc">
+<title id="title">04  经校验的 Plan-to-DAG 编译</title><desc id="desc">概率性提案，确定性 Host 合同</desc>
+<defs><marker id="navy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#17324f"/></marker><marker id="teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#087f8c"/></marker><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#377b63"/></marker></defs>
+<style>text { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #17324f; } .label { font-size:22px; font-weight:600; } .note { font-size:17px; fill:#65758a; } .title { font-size:28px; font-weight:700; }</style>
+<rect x="1" y="1" width="798" height="486" rx="18" fill="#f7fafc" stroke="#d5dfe9"/>
+<path d="M 28 32 H 62" stroke="#087f8c" stroke-width="5" stroke-linecap="round"/>
+
+<text x="28" y="73" class="title" text-anchor="start">04  经校验的 Plan-to-DAG 编译</text>
+<text x="28" y="101" class="note" text-anchor="start">概率性提案，确定性 Host 合同</text>
+<rect x="28" y="145" width="204" height="84" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="130.0" y="182.5" class="label" text-anchor="middle">Planner</text>
+<text x="130.0" y="209.5" class="note" text-anchor="middle">模型提案</text>
+<rect x="298" y="145" width="204" height="84" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="400.0" y="182.5" class="label" text-anchor="middle">Plan IR</text>
+<text x="400.0" y="209.5" class="note" text-anchor="middle">类型化结构</text>
+<rect x="568" y="145" width="204" height="84" rx="10" fill="#f0f8f3" stroke="#9cc6b4" stroke-width="1.5"/>
+<text x="670.0" y="182.5" class="label" text-anchor="middle">Validator</text>
+<text x="670.0" y="209.5" class="note" text-anchor="middle">范围 + 资料声明</text>
+<path d="M 232 187 L 298 187" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<path d="M 502 187 L 568 187" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<rect x="28" y="312" width="204" height="84" rx="10" fill="#edf8f8" stroke="#81bbc1" stroke-width="1.5"/>
+<text x="130.0" y="349.5" class="label" text-anchor="middle">Scheduler</text>
+<text x="130.0" y="376.5" class="note" text-anchor="middle">AnyCode 执行</text>
+<rect x="298" y="312" width="204" height="84" rx="10" fill="#edf8f8" stroke="#81bbc1" stroke-width="1.5"/>
+<text x="400.0" y="349.5" class="label" text-anchor="middle">冻结 DAG</text>
+<text x="400.0" y="376.5" class="note" text-anchor="middle">绑定 + 来源身份</text>
+<rect x="568" y="312" width="204" height="84" rx="10" fill="#edf8f8" stroke="#81bbc1" stroke-width="1.5"/>
+<text x="670.0" y="349.5" class="label" text-anchor="middle">Compiler</text>
+<text x="670.0" y="376.5" class="note" text-anchor="middle">可信任务规格</text>
+<path d="M 670 229 L 670 312" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<path d="M 568 354 L 502 354" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<path d="M 298 354 L 232 354" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<text x="28" y="445" class="note" text-anchor="start">不合法提案 → Worker 执行前拒绝。</text>
+<text x="28" y="465" class="note" text-anchor="start">不隐含自动修复；计划准入不保证业务正确。</text>
+</svg>

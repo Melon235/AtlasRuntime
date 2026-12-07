@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="673" viewBox="0 0 400 673" role="img" aria-labelledby="t"><title id="t">限定范围的机制实测</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#087f8c"/></marker></defs><style>text{font-family:Arial,Helvetica,sans-serif;fill:#17324f}.b{font-size:22px;font-weight:600}.n{font-size:16px;fill:#65758a}</style><rect x="1" y="1" width="398" height="671" rx="14" fill="#f7fafc" stroke="#d5dfe9"/><path d="M24 29H55" stroke="#087f8c" stroke-width="4"/>
+<text x="24" y="64" text-anchor="start" class="b" style="font-size:20px">限定范围的机制实测</text>
+<rect x="24" y="94" width="352" height="136" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="124" text-anchor="middle" class="b" style="font-size:22px">工具披露</text>
+<text x="200.0" y="147" text-anchor="middle" class="n" style="font-size:16px">2,599 → 1,399</text>
+<text x="200" y="180" text-anchor="middle" class="b" style="font-size:20px">输入减少 46.2%</text>
+<text x="200" y="210" text-anchor="middle" class="n" style="font-size:16px">32 工具对比 8 原生工具 · M1 实测</text>
+<rect x="24" y="252" width="352" height="136" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="282" text-anchor="middle" class="b" style="font-size:22px">可选精确去重</text>
+<text x="200.0" y="305" text-anchor="middle" class="n" style="font-size:16px">260,920 → 146,240</text>
+<text x="200" y="338" text-anchor="middle" class="b" style="font-size:20px">输入减少 44.0%</text>
+<text x="200" y="368" text-anchor="middle" class="n" style="font-size:16px">大规模 / 50% 重复 · E2</text>
+<rect x="24" y="410" width="352" height="136" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="440" text-anchor="middle" class="b" style="font-size:22px">上下文局部性分配</text>
+<text x="200.0" y="463" text-anchor="middle" class="n" style="font-size:16px">10 → 2</text>
+<text x="200" y="496" text-anchor="middle" class="b" style="font-size:20px">交接引用减少 80.0%</text>
+<text x="200" y="526" text-anchor="middle" class="n" style="font-size:16px">P5 双链拓扑 · E3 离线</text>
+<text x="24" y="580" text-anchor="start" class="n" style="font-size:16px">E2 输入：每组 5 次调用。</text>
+<text x="24" y="602" text-anchor="start" class="n" style="font-size:16px">输入为 Provider 实报 Token。</text>
+<text x="24" y="624" text-anchor="start" class="n" style="font-size:16px">引用为逻辑交接，不等于字节 / KV。</text>
+<text x="24" y="646" text-anchor="start" class="n" style="font-size:16px">不泛化为 Runtime 费用或时延提升。</text>
+</svg>

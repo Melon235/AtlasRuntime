@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="640" viewBox="0 0 800 640" role="img" aria-labelledby="title desc">
+<title id="title">四种模式，不同执行结构</title><desc id="desc">实线表示执行流；青色虚线表示内容绑定</desc>
+<defs><marker id="navy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#17324f"/></marker><marker id="teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#087f8c"/></marker><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#377b63"/></marker></defs>
+<style>text { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #17324f; } .label { font-size:22px; font-weight:600; } .note { font-size:17px; fill:#65758a; } .title { font-size:28px; font-weight:700; }</style>
+<rect x="1" y="1" width="798" height="638" rx="18" fill="#f7fafc" stroke="#d5dfe9"/>
+<path d="M 28 32 H 62" stroke="#087f8c" stroke-width="5" stroke-linecap="round"/>
+
+<text x="28" y="73" class="title" text-anchor="start">四种模式，不同执行结构</text>
+<text x="28" y="101" class="note" text-anchor="start">实线表示执行流；青色虚线表示内容绑定</text>
+<rect x="28" y="128" width="358" height="230" rx="12" fill="#fff" stroke="#d5dfe9"/>
+<text x="46" y="159" class="note" text-anchor="start">静态 DAG</text>
+<rect x="414" y="128" width="358" height="230" rx="12" fill="#fff" stroke="#d5dfe9"/>
+<text x="432" y="159" class="note" text-anchor="start">自动规划 DAG</text>
+<rect x="28" y="382" width="358" height="230" rx="12" fill="#fff" stroke="#d5dfe9"/>
+<text x="46" y="413" class="note" text-anchor="start">Main 直接执行</text>
+<rect x="414" y="382" width="358" height="230" rx="12" fill="#fff" stroke="#d5dfe9"/>
+<text x="432" y="413" class="note" text-anchor="start">Main 动态委派</text>
+<rect x="48" y="179" width="132" height="48" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="114.0" y="210.0" class="label" text-anchor="middle">Worker A</text>
+<rect x="234" y="179" width="132" height="48" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="300.0" y="210.0" class="label" text-anchor="middle">Worker B</text>
+<rect x="138" y="278" width="138" height="48" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="207.0" y="309.0" class="label" text-anchor="middle">汇聚</text>
+<path d="M 114 227 L 114 254 L 175 278" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<path d="M 300 227 L 300 254 L 241 278" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<path d="M 180 203 L 207 246 L 207 278" fill="none" stroke="#087f8c" stroke-width="2" stroke-linejoin="round" marker-end="url(#teal)" stroke-dasharray="6 5"/>
+<rect x="434" y="177" width="142" height="48" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="505.0" y="208.0" class="label" text-anchor="middle">Planner</text>
+<rect x="609" y="177" width="143" height="48" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="680.5" y="208.0" class="label" text-anchor="middle">Host 校验</text>
+<path d="M 576 201 L 609 201" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<path d="M 681 225 L 681 250 L 593 250 L 593 278" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<rect x="484" y="278" width="218" height="48" rx="10" fill="#edf8f8" stroke="#81bbc1" stroke-width="1.5"/>
+<text x="593.0" y="309.0" class="label" text-anchor="middle">冻结 Worker DAG</text>
+<rect x="48" y="438" width="132" height="56" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="114.0" y="473.0" class="label" text-anchor="middle">Main</text>
+<rect x="235" y="438" width="130" height="56" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="300.0" y="473.0" class="label" text-anchor="middle">工具</text>
+<path d="M 180 455 L 235 455" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<path d="M 235 480 L 180 480" fill="none" stroke="#087f8c" stroke-width="2" stroke-linejoin="round" marker-end="url(#teal)"/>
+<path d="M 114 494 L 114 542" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<rect x="48" y="542" width="317" height="48" rx="10" fill="#f0f3f6" stroke="#c6d0db" stroke-width="1.5"/>
+<text x="206.5" y="573.0" class="label" text-anchor="middle">最终结果</text>
+<rect x="434" y="438" width="130" height="48" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="499.0" y="469.0" class="label" text-anchor="middle">Main</text>
+<rect x="621" y="438" width="130" height="48" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="686.0" y="469.0" class="label" text-anchor="middle">Router</text>
+<path d="M 564 462 L 621 462" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<rect x="543" y="532" width="208" height="48" rx="10" fill="#edf8f8" stroke="#81bbc1" stroke-width="1.5"/>
+<text x="647.0" y="563.0" class="label" text-anchor="middle">受限 Worker</text>
+<path d="M 686 486 L 686 532" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<path d="M 543 556 L 499 556 L 499 486" fill="none" stroke="#087f8c" stroke-width="2" stroke-linejoin="round" marker-end="url(#teal)" stroke-dasharray="6 5"/>
+<text x="28" y="617" class="note" text-anchor="start">Static / Planned：固定图；Direct：单 Main；Dynamic：仅执行准入波次。</text>
+</svg>

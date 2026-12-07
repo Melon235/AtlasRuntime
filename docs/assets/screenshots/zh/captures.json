@@ -1,0 +1,51 @@
+{
+  "captured_source_commit": "59592732eaec0d7b0c67b7124cb34c4cb8f79ac1",
+  "locale": "zh-CN",
+  "capture": "actual browser full-page screenshot; rectangular crop only",
+  "cases": [
+    "replay-v1-018",
+    "replay-wp0-075",
+    "deterministic local MCP pending approval; cancelled after capture without approving write"
+  ],
+  "images": [
+    {
+      "name": "trace",
+      "source_file": "trace-full.jpg",
+      "source_sha256": "083fbd2800ff2e6bcbf65f4efb0ba0c11ebbcedf0aa24b7014c3c42e99bacabf",
+      "crop_file": "trace-focus.png",
+      "crop_box": [
+        21,
+        623,
+        806,
+        1255
+      ],
+      "crop_sha256": "6bdca00e880d5580f93b7f3f1e0f8a27167a3293f543319fd7224906de94add1"
+    },
+    {
+      "name": "context",
+      "source_file": "context-full.jpg",
+      "source_sha256": "55c4bc39bcc6d738f1fc597381db420a517f83933f7f752dae324f5486fea8f9",
+      "crop_file": "context-focus.png",
+      "crop_box": [
+        21,
+        623,
+        1244,
+        1190
+      ],
+      "crop_sha256": "a7f0bc08af1d568037db4f5d568c5af8abae5e62d8eef2d219d528275de65a91"
+    },
+    {
+      "name": "approval",
+      "source_file": "approval-full.jpg",
+      "source_sha256": "3cc816c62d9321ec854f9b41d5fa0fc7da06700c17e712cb4d9c68ca1017f03c",
+      "crop_file": "approval-focus.png",
+      "crop_box": [
+        21,
+        1232,
+        1244,
+        1646
+      ],
+      "crop_sha256": "43eaf92501f466d23e308a6b0ec91cc54fc0063f1c831747b29738b38547bc5e"
+    }
+  ]
+}

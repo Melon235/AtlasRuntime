@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="698" viewBox="0 0 400 698" role="img" aria-labelledby="t"><title id="t">02  委派与双通道交接</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#087f8c"/></marker></defs><style>text{font-family:Arial,Helvetica,sans-serif;fill:#17324f}.b{font-size:22px;font-weight:600}.n{font-size:16px;fill:#65758a}</style><rect x="1" y="1" width="398" height="696" rx="14" fill="#f7fafc" stroke="#d5dfe9"/><path d="M24 29H55" stroke="#087f8c" stroke-width="4"/>
+<text x="24" y="64" text-anchor="start" class="b" style="font-size:20px">02  委派与双通道交接</text>
+<rect x="24" y="94" width="352" height="68" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="124" text-anchor="middle" class="b" style="font-size:22px">Main 提案</text>
+<text x="200.0" y="147" text-anchor="middle" class="n" style="font-size:16px">有界任务分解</text>
+<path d="M 200 162 L 200 183" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<rect x="24" y="185" width="352" height="68" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="215" text-anchor="middle" class="b" style="font-size:22px">Router</text>
+<text x="200.0" y="238" text-anchor="middle" class="n" style="font-size:16px">准入 / 直接执行 / 拒绝</text>
+<rect x="24" y="310" width="352" height="68" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="340" text-anchor="middle" class="b" style="font-size:22px">受限 Worker 波次</text>
+<text x="200.0" y="363" text-anchor="middle" class="n" style="font-size:16px">仅执行已准入提案</text>
+<path d="M 200 253 L 200 310" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<rect x="24" y="414" width="352" height="68" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="444" text-anchor="middle" class="b" style="font-size:22px">摘要 + 持久化引用</text>
+<text x="200.0" y="467" text-anchor="middle" class="n" style="font-size:16px">有界内联摘要 + 授权正文读取</text>
+<path d="M 200 378 L 200 414" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<rect x="24" y="518" width="352" height="68" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="548" text-anchor="middle" class="b" style="font-size:22px">后续 Main 决策</text>
+<text x="200.0" y="571" text-anchor="middle" class="n" style="font-size:16px">结束 / 工具 / 下一受限波次</text>
+<path d="M 200 482 L 200 518" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<path d="M 24 219 L 12 219 L 12 551 L 24 551" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<text x="24" y="627" text-anchor="start" class="n" style="font-size:16px">直接执行或拒绝时不启动 Worker。</text>
+<text x="24" y="649" text-anchor="start" class="n" style="font-size:16px">引用读取核验 Run、父身份和摘要。</text>
+<text x="24" y="671" text-anchor="start" class="n" style="font-size:16px">后续 Main 决策可再次提议委派。</text>
+</svg>
