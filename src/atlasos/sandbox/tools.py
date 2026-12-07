@@ -7,6 +7,7 @@ import base64
 import contextlib
 import posixpath
 import shlex
+from collections.abc import Awaitable, Callable
 
 from anycode.constants import (
     BASH_MAX_OUTPUT_BYTES,
@@ -19,7 +20,7 @@ from anycode.tools.built_in import BUILT_IN_TOOLS
 from anycode.types import ToolDefinition, ToolResult, ToolUseContext
 
 from atlasos.sandbox.binding import ProjectSandboxManager
-from atlasos.sandbox.models import SandboxLostError
+from atlasos.sandbox.models import ProjectSandboxBinding, SandboxLostError
 from atlasos.sandbox.ownership import SandboxOwnershipError
 from atlasos.tool_outcomes import KnownToolError
 
@@ -93,6 +94,9 @@ print("\n".join(paths[:limit]) if paths else "(no files)")
 """.strip()
 
 
+MAX_GOVERNED_FILE_BYTES = 1024 * 1024
+
+
 class SandboxWorkspaceTools:
     """Copy the six logical tool definitions; replace only their physical backend."""
 
@@ -110,6 +114,7 @@ class SandboxWorkspaceTools:
         self.task_id = task_id
         self.provider = provider
         self.tool_error_mode = tool_error_mode
+        self._file_guard: Callable[[ProjectSandboxBinding, str], Awaitable[bool]] | None = None
         self.lock = asyncio.Lock()
         self.operation_count = 0
         self.command_count = 0
@@ -119,6 +124,15 @@ class SandboxWorkspaceTools:
         self.grep_count = 0
         self.list_files_count = 0
         self.used_handle_ids: set[str] = set()
+
+    def configure_governed_files(
+        self, guard: Callable[[ProjectSandboxBinding, str], Awaitable[bool]]
+    ) -> None:
+        self._file_guard = guard
+
+    async def _check_file(self, binding: ProjectSandboxBinding, logical: str) -> None:
+        if self._file_guard is not None and not await self._file_guard(binding, logical):
+            raise _WorkspacePathError("target is not an authorized existing regular file")
 
     def _binding(self):
         try:
@@ -207,6 +221,7 @@ class SandboxWorkspaceTools:
             logical = self._logical(validated.path)
             async with self._provider_scope():
                 binding = self._binding()
+                await self._check_file(binding, logical)
                 result = await self.provider.read_file(binding.sandbox_handle, logical)
             if not result.ok or result.data is None:
                 return self._unknown_result(f'Unable to read "{validated.path}": {result.error}')
@@ -246,6 +261,7 @@ class SandboxWorkspaceTools:
             logical = self._logical(validated.path)
             async with self._provider_scope():
                 binding = self._binding()
+                await self._check_file(binding, logical)
                 # The existence probe served only to choose a verb. A failed read cannot
                 # distinguish a new file from a lost connection in the provider contract.
                 action = "Wrote"
@@ -253,7 +269,7 @@ class SandboxWorkspaceTools:
                     probe = await self.provider.read_file(binding.sandbox_handle, logical)
                     action = "Overwrote" if probe.ok else "Created"
                 logical_parent = posixpath.dirname(logical)
-                if logical_parent != binding.workspace_root:
+                if self._file_guard is None and logical_parent != binding.workspace_root:
                     result = await self.provider.execute(
                         binding.sandbox_handle,
                         SandboxCommand(
@@ -271,9 +287,10 @@ class SandboxWorkspaceTools:
                             f'Could not create parent directory for "{validated.path}": '
                             f"{result.stderr or result.error}"
                         )
-                result = await self.provider.write_file(
-                    binding.sandbox_handle, logical, validated.content.encode(DEFAULT_ENCODING)
-                )
+                data = validated.content.encode(DEFAULT_ENCODING)
+                if self._file_guard is not None and len(data) > MAX_GOVERNED_FILE_BYTES:
+                    raise _WorkspacePathError("target content exceeds the graph file limit")
+                result = await self.provider.write_file(binding.sandbox_handle, logical, data)
             if not result.ok:
                 return self._unknown_result(
                     f'Could not write file "{validated.path}": {result.error}'
@@ -305,10 +322,13 @@ class SandboxWorkspaceTools:
             logical = self._logical(validated.path)
             async with self._provider_scope():
                 binding = self._binding()
+                await self._check_file(binding, logical)
                 read = await self.provider.read_file(binding.sandbox_handle, logical)
                 if not read.ok or read.data is None:
                     return self._unknown_result(f'Unable to read "{validated.path}": {read.error}')
-                original = read.data.decode(DEFAULT_ENCODING, errors="replace")
+                original = read.data.decode(
+                    DEFAULT_ENCODING, errors="strict" if self._file_guard is not None else "replace"
+                )
                 hits = _tally(original, validated.old_string)
                 if hits == 0:
                     return self._observed_no_mutation(
@@ -325,9 +345,10 @@ class SandboxWorkspaceTools:
                     if validated.replace_all
                     else original.replace(validated.old_string, validated.new_string, 1)
                 )
-                write = await self.provider.write_file(
-                    binding.sandbox_handle, logical, updated.encode(DEFAULT_ENCODING)
-                )
+                data = updated.encode(DEFAULT_ENCODING)
+                if self._file_guard is not None and len(data) > MAX_GOVERNED_FILE_BYTES:
+                    raise _WorkspacePathError("target content exceeds the graph file limit")
+                write = await self.provider.write_file(binding.sandbox_handle, logical, data)
                 if not write.ok:
                     return self._unknown_result(
                         f'Unable to write "{validated.path}": {write.error}'

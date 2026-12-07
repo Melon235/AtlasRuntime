@@ -35,6 +35,17 @@ class InferenceUsage(BaseModel):
         return hit / total
 
 
+class ReportedTokenUsage(BaseModel):
+    """Provider evidence, independent of AnyCode's required integer accounting fields."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    prompt_tokens: int | None = Field(default=None, ge=0)
+    completion_tokens: int | None = Field(default=None, ge=0)
+    cache_hit_tokens: int | None = Field(default=None, ge=0)
+    cache_miss_tokens: int | None = Field(default=None, ge=0)
+
+
 class InferenceObservation(BaseModel):
     """One provider call as measured by the adapter, before semantic attribution.
 
@@ -48,6 +59,7 @@ class InferenceObservation(BaseModel):
     usage: InferenceUsage
     stable_prefix_hash: str
     full_prompt_hash: str
+    reported_usage: ReportedTokenUsage | None = None
 
 
 class InferenceRecord(BaseModel):
@@ -74,6 +86,8 @@ class InferenceRecord(BaseModel):
     cache_hit_ratio: float | None = None
 
     latency_ms: float = Field(ge=0)
+    # Legacy or custom adapters may have no provider evidence for their integer counters.
+    reported_usage: ReportedTokenUsage | None = None
 
     scheduler_policy: str
     context_policy: str

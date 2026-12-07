@@ -21,6 +21,10 @@ from anycode.types import LLMMessage, TextBlock
 
 from atlasos.context.fingerprints import context_layout_hash
 from atlasos.context.models import ContextBlock, ContextKind, ContextRef
+from atlasos.context.view_renderer import RenderedContextView as RenderedContextView
+from atlasos.context.view_renderer import render_context_view as render_context_view
+from atlasos.context.view_renderer import render_dependency_block as render_dependency_block
+from atlasos.context.view_renderer import stable_block_key as stable_block_key
 from atlasos.metrics.fingerprint import full_prompt_hash, stable_prefix_hash
 from atlasos.workflow import AtlasTaskSpec
 
@@ -62,39 +66,6 @@ class PromptRenderer(Protocol):
         dynamic_tail: str | None = None,
         shared_context: str = "",
     ) -> RenderedPrompt: ...
-
-
-_KIND_PRIORITY: dict[ContextKind, int] = {
-    ContextKind.SYSTEM: 0,
-    ContextKind.TASK: 1,
-    ContextKind.DEPENDENCY_OUTPUT: 2,
-    ContextKind.MESSAGE: 3,
-    ContextKind.TOOL_RESULT: 4,
-    ContextKind.ARTIFACT: 5,
-    ContextKind.MEMORY: 6,
-    ContextKind.SUMMARY: 7,
-}
-
-
-def render_dependency_block(*, task_id: str, version: int, content: str) -> str:
-    """The exact text one dependency output is rendered as inside the task body.
-
-    One function, two callers: the body renderer and the request-evidence probe. The probe has to
-    match the full block, so it must not re-derive the delimiters independently.
-    """
-
-    return f'<dependency task_id="{task_id}" version="{version}">\n{content}\n</dependency>'
-
-
-def stable_block_key(block: ContextBlock) -> tuple[int, str, int, str]:
-    """Total order independent of completion timing, insertion order, or random ids."""
-
-    return (
-        _KIND_PRIORITY[block.kind],
-        block.task_id or "",
-        block.version,
-        block.block_id,
-    )
 
 
 class _RendererBase:

@@ -15,6 +15,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from atlasos.config import ContextProtocol
 from atlasos.workflow import AtlasWorkflow
 
 SCHEMA_VERSION = 2
@@ -51,6 +52,7 @@ class AtlasSessionManifest(BaseModel):
     context_policy: str
     renderer_policy: str
     context_transform: str
+    context_protocol: ContextProtocol = "legacy"
 
     checkpoint_location: str
     status: str = "running"
@@ -87,7 +89,8 @@ def workflow_hash(workflow: AtlasWorkflow) -> str:
 def write_manifest(path: Path, manifest: AtlasSessionManifest) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(manifest.model_dump_json(), encoding="utf-8")
+    exclude = {"context_protocol"} if manifest.context_protocol == "legacy" else None
+    temporary.write_text(manifest.model_dump_json(exclude=exclude), encoding="utf-8")
     os.replace(temporary, path)
 
 
@@ -110,10 +113,12 @@ def verify_compatible(
     context_policy: str,
     renderer_policy: str,
     context_transform: str,
+    context_protocol: ContextProtocol = "legacy",
 ) -> None:
     """Validate everything a resume must preserve before upstream state is touched."""
 
     checks = {
+        "context_protocol": (manifest.context_protocol, context_protocol),
         "workflow_hash": (manifest.workflow_hash, workflow_hash(workflow)),
         "semantic_config_hash": (manifest.semantic_config_hash, semantic_config_hash),
         "placed_assignment_hash": (manifest.placed_assignment_hash, placed_assignment_hash),
@@ -132,7 +137,8 @@ def verify_compatible(
 
 
 def manifest_payload(manifest: AtlasSessionManifest) -> dict[str, Any]:
-    return manifest.model_dump(mode="json")
+    exclude = {"context_protocol"} if manifest.context_protocol == "legacy" else None
+    return manifest.model_dump(mode="json", exclude=exclude)
 
 
 def utc_now() -> datetime:

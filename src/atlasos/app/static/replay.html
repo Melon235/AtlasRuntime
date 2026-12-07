@@ -150,6 +150,7 @@
   <span class="chip ro" id="ro-chip">只读</span>
   <span class="muted" id="roots-note" style="font-size:11px"></span>
   <span class="spacer"></span>
+  <a href="/replay/cases">Phase 6 案例 ↗</a>
   <a href="/">AtlasRuntime 工作台 ↗</a>
 </header>
 <div class="shell">
@@ -962,7 +963,7 @@
       if (!data.configured) {
         $("view").innerHTML = `<div class="panel"><h1>未配置证据目录</h1>
           <p class="muted">启动 Workbench 时请指定至少一个只读证据目录：</p>
-          <pre class="mono" style="background:#070a0e;border:1px solid var(--line);padding:10px;border-radius:6px;overflow:auto">atlas web --replay-roots D:\\Work\\AtlasRuntime-runs --replay-roots D:\\Work\\AtlasRuntime-archive</pre>
+          <pre class="mono" style="background:#070a0e;border:1px solid var(--line);padding:10px;border-radius:6px;overflow:auto">atlas web --read-only --provider deterministic --no-sandbox --replay-roots ./runs --replay-roots ./archive</pre>
           <p class="muted">也可将 <span class="mono">ATLASOS_REPLAY_ROOTS</span> 设为一组路径。
           此页面只读取证据。</p></div>`;
         return;

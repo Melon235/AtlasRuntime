@@ -20,10 +20,11 @@ import shlex
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from dotenv import load_dotenv
 
@@ -56,8 +57,11 @@ from atlasos.context.requirements import ContextRequirement
 from atlasos.runtime import AtlasRuntime
 from atlasos.workflow import AtlasAgentSpec, AtlasTaskSpec, AtlasWorkflow
 
+if TYPE_CHECKING:
+    from atlasos.app.main_driven import GoalRunOptions
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_WORKSPACE_ROOT = REPO_ROOT / "experiments" / "fixtures"
+DEFAULT_WORKSPACE_ROOT = REPO_ROOT / "examples" / "workspaces"
 DEFAULT_CODING_WORKSPACE = DEFAULT_WORKSPACE_ROOT / "uat_repo"
 
 #: The two Main-driven product modes. ``main_direct`` builds no delegation tool at all;
@@ -157,6 +161,9 @@ class RunRecord:
     finished_at: str | None = None
     #: True when the record was read from disk in this process, so no thread of ours owns it.
     orphaned: bool = False
+    main_options: Callable[[GoalRunOptions], GoalRunOptions] | None = field(
+        default=None, repr=False
+    )
 
 
 def _now() -> str:
@@ -456,16 +463,17 @@ class AtlasApplicationService:
             else None
         )
         self._product_tests = _configured_product_tests()
-        #: Test/demo seam for the deterministic provider only: make request N raise. A live
+        #: Test seam for the deterministic provider only: make request N raise. A live
         #: provider never consults it, and the value is recorded in the run configuration.
         self.failure_after_request = failure_after_request
-        #: Demo pacing for the deterministic provider (seconds per answer). It changes nothing
+        #: Pacing for the deterministic provider (seconds per answer). It changes nothing
         #: about the runtime; without it a scripted run finishes before a human can watch it.
         self.provider_step_delay = float(os.environ.get("ATLASOS_DETERMINISTIC_DELAY") or 0.0)
         #: Optional run-scoped token budget for coding runs. Unset keeps the historical behaviour;
         #: this is the explicit switch required before the shared budget applies to the app path.
         self.coding_token_budget = _optional_int(os.environ.get("ATLASOS_CODING_TOKEN_BUDGET"))
         self._records: dict[str, RunRecord] = {}
+        self._main_admission_lock = threading.Lock()
         self.runs_root.mkdir(parents=True, exist_ok=True)
         load_dotenv(self.repo_root / ".env", override=False)
 
@@ -491,15 +499,16 @@ class AtlasApplicationService:
                 "patch review and new file grants require interactive Main-driven mode"
             )
         if mode in MAIN_MODES:
-            return self._submit_main(
-                task,
-                mode=mode,
-                workspace=workspace,
-                max_turns=max_turns,
-                budget_tokens=budget_tokens,
-                interactive=interactive,
-                new_paths=new_paths,
-            )
+            with self._main_admission_lock:
+                return self._submit_main(
+                    task,
+                    mode=mode,
+                    workspace=workspace,
+                    max_turns=max_turns,
+                    budget_tokens=budget_tokens,
+                    interactive=interactive,
+                    new_paths=new_paths,
+                )
         if not (1 <= max_turns <= 30):
             raise ApplicationError("max_turns must be between 1 and 30")
         selected: str | None = None
@@ -530,6 +539,41 @@ class AtlasApplicationService:
         return self.summary(record)
 
     # ------------------------------------------------------------ Main-driven modes
+    def run_workbench_main(
+        self,
+        run_id: str,
+        task: str,
+        *,
+        mode: str,
+        workspace: str,
+        max_turns: int,
+        budget_tokens: int,
+        options: Callable[[GoalRunOptions], GoalRunOptions] | None,
+    ) -> RunRecord:
+        """Run a reserved Workbench record through the existing Main application path."""
+        with self._main_admission_lock:
+            if (
+                mode not in MAIN_MODES
+                or re.fullmatch(r"wb-[a-f0-9]{24}", run_id) is None
+                or run_id in self._records
+            ):
+                raise ApplicationError("invalid Workbench run reservation")
+            self._submit_main(
+                task,
+                mode=mode,
+                workspace=workspace,
+                max_turns=max_turns,
+                budget_tokens=budget_tokens,
+                interactive=False,
+                new_paths=(),
+                workbench_run_id=run_id,
+                main_options=options,
+            )
+            record = self._records[run_id]
+        assert record.thread is not None
+        record.thread.join()
+        return record
+
     def _submit_main(
         self,
         task: str,
@@ -540,6 +584,8 @@ class AtlasApplicationService:
         budget_tokens: int | None,
         interactive: bool,
         new_paths: tuple[str, ...],
+        workbench_run_id: str | None = None,
+        main_options: Callable[[GoalRunOptions], GoalRunOptions] | None = None,
     ) -> dict[str, Any]:
         if not (1 <= max_turns <= MAX_MAIN_TURNS):
             raise ApplicationError(f"max_turns must be between 1 and {MAX_MAIN_TURNS}")
@@ -594,7 +640,7 @@ class AtlasApplicationService:
         }
         if public_tests is not None:
             config["public_tests"] = public_tests.payload()
-        run_id = f"app-{uuid.uuid4().hex[:12]}"
+        run_id = workbench_run_id or f"app-{uuid.uuid4().hex[:12]}"
         record = RunRecord(
             run_id=run_id,
             mode=mode,
@@ -604,8 +650,9 @@ class AtlasApplicationService:
             updated_at=_now(),
             status="SUBMITTED",
             config=config,
+            main_options=main_options,
         )
-        (self.runs_root / run_id).mkdir(parents=True, exist_ok=False)
+        (self.runs_root / run_id).mkdir(parents=True, exist_ok=workbench_run_id is not None)
         self._records[run_id] = record
         self._persist(record)
         self._event(
@@ -897,6 +944,8 @@ class AtlasApplicationService:
             else None,
             preflight_profile="product",
         )
+        if record.main_options is not None:
+            options = record.main_options(options)
         session = asyncio.run(main_driven.run_goal(options))
         record.session = session
         if deterministic:

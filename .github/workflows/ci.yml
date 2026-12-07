@@ -1,59 +1,90 @@
-name: ci
+name: public-product
 
 on:
   push:
-    branches: [master]
+    branches: [main, master]
   pull_request:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: public-product-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  offline:
-    name: offline checks (no provider, no sandbox service)
-    # The suite runs on Windows because the in-repo fake sandbox helper drives a `cmd` shell
-    # (tests/helpers/fake_sandbox_provider.py) and the M5 sandbox integration tests clone through
-    # it. That is a pre-existing property of the test helper, not of the runtime; a Linux runner
-    # would report those four M5 tests as failures. Everything else here is platform neutral.
+  windows-product:
+    # Windows is locally exercised. Other platforms remain unverified.
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
     env:
-      # Belt and braces: the pytest addopts already deselect the `live` marker.
       ATLASOS_RUN_LIVE_TESTS: "0"
       ATLASOS_RUN_LIVE_SANDBOX: "0"
+      UV_PYTHON_DOWNLOADS: never
     steps:
       - uses: actions/checkout@v4
-
+        env:
+          # Preserve product LF bytes without changing global Git settings.
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: "false"
+        with:
+          # Product checks need no private development ancestry.
+          fetch-depth: 1
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-
-      - name: Create the venv pyright is configured against
+      - name: Install locked product and development dependencies
         run: |
-          python -m venv .venv
-          .venv\Scripts\python -m pip install --upgrade pip
-
-      - name: Install
+          python -m pip install uv==0.13.6
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv sync --locked --python 3.12 --extra app --extra mcp --extra dev
+          exit $LASTEXITCODE
+      - name: Product lint, formatting and types
+        run: .venv/Scripts/python tools/public_ci.py quality --output public-checks/quality
+      - name: Offline product and security tests
+        run: .venv/Scripts/python tools/public_ci.py tests --output public-checks/tests
+      - name: Build distribution
+        run: uv build --out-dir public-checks/dist
+      - name: Install wheel in an independent environment
         run: |
-          # Extras the offline suite actually imports: the local app tests need fastapi/typer and
-          # the sandbox adapter tests need the OpenSandbox/Daytona clients. ContextPilot, mcp and
-          # the embedding stack stay optional because those tests use pytest.importorskip (and the
-          # ContextPilot wheel installs a .pth hook that pollutes every child process on Windows).
-          .venv\Scripts\python -m pip install -e ".[dev,sandbox,app]"
-
-      - name: Tests
-        run: .venv\Scripts\python -m pytest
-
-      - name: Lint
-        run: .venv\Scripts\python -m ruff check .
-
-      - name: Format
-        run: .venv\Scripts\python -m ruff format --check .
-
-      - name: Types
-        run: .venv\Scripts\python -m pyright
+          uv export --locked --extra app --extra mcp --no-dev --no-emit-project --format requirements-txt --output-file public-checks/requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv venv public-checks/installed --python 3.12
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv pip install --python public-checks/installed/Scripts/python.exe --require-hashes -r public-checks/requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv pip install --python public-checks/installed/Scripts/python.exe --no-deps public-checks/dist/atlasos-0.1.0-py3-none-any.whl
+          exit $LASTEXITCODE
+      - name: Installed CLI and local Workbench execution
+        run: |
+          public-checks/installed/Scripts/python -I -m atlasos.app.cli --help
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          public-checks/installed/Scripts/python -I tests/browser/package-smoke.py --output public-checks/installed-smoke
+          exit $LASTEXITCODE
+      - name: Report actual coverage
+        if: always()
+        run: |
+          '### Windows product coverage' >> $env:GITHUB_STEP_SUMMARY
+          'A skipped symlink test fails this check. Previous Owner evidence does not replace this CI run.' >> $env:GITHUB_STEP_SUMMARY
+          if (Test-Path public-checks/tests/result.json) {
+            Get-Content public-checks/tests/result.json >> $env:GITHUB_STEP_SUMMARY
+          } else {
+            'Tests did not finish; no passing result is available.' >> $env:GITHUB_STEP_SUMMARY
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-product-checks
+          path: |
+            public-checks/quality/*.json
+            public-checks/quality/*.log
+            public-checks/tests/*.json
+            public-checks/tests/*.jsonl
+            public-checks/tests/*.xml
+            public-checks/tests/*.log
+            public-checks/installed-smoke/result.json
+          if-no-files-found: warn

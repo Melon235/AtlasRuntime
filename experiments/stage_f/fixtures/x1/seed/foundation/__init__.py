@@ -1,1 +1,0 @@
-"""Order platform core."""

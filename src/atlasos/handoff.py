@@ -27,10 +27,12 @@ import hashlib
 import json
 import os
 import re
+import tempfile
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import Lock
 from typing import Any, Literal
 
 from anycode.constants import DEPENDENCY_CONTEXT_MAX_LENGTH
@@ -58,7 +60,8 @@ READ_MAX_RETURN_CHARS = 4_000
 
 REF_ID_PREFIX = "ho-"
 REF_ID_HEX_CHARS = 24
-_REF_ID_RE = re.compile(rf"^{REF_ID_PREFIX}[0-9a-f]{{{REF_ID_HEX_CHARS}}}$")
+_REF_ID_RE = re.compile(rf"{REF_ID_PREFIX}[0-9a-f]{{{REF_ID_HEX_CHARS}}}")
+_DIGEST_RE = re.compile(r"[0-9a-f]{64}")
 _HANDOFFS_DIRNAME = "handoffs"
 
 #: Logical tool name registered in the shared M1 tool registry.
@@ -91,6 +94,20 @@ def _digest(content: str) -> str:
     return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
 
+def _producer_ref_digest(run_id: str, producer_key: str, digest: str) -> str:
+    identity = json.dumps(("handoff-producer-v1", run_id, producer_key, digest))
+    return _digest(identity)
+
+
+def _unique_metadata(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    fields: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ValueError("duplicate handoff metadata key")
+        fields[key] = value
+    return fields
+
+
 @dataclass(frozen=True)
 class HandoffRef:
     """Opaque, run-scoped reference to one stored producer result."""
@@ -114,30 +131,45 @@ class HandoffRef:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> HandoffRef:
+        required_text = ("ref_id", "producer_key", "producer_title", "digest", "created_at")
+        if any(not isinstance(payload.get(key), str) for key in required_text):
+            raise HandoffIntegrityError("handoff metadata has missing or invalid text fields")
+        if not payload["producer_key"].strip() or not payload["created_at"].strip():
+            raise HandoffIntegrityError("handoff metadata has an empty producer or timestamp")
+        if not _DIGEST_RE.fullmatch(payload["digest"]):
+            raise HandoffIntegrityError("handoff metadata has an invalid SHA-256 digest")
+        length = payload.get("length")
+        if type(length) is not int or length < 0:
+            raise HandoffIntegrityError("handoff metadata length is not a nonnegative integer")
         return cls(
-            ref_id=str(payload["ref_id"]),
-            producer_key=str(payload["producer_key"]),
-            producer_title=str(payload["producer_title"]),
-            digest=str(payload["digest"]),
-            length=int(payload["length"]),
-            created_at=str(payload["created_at"]),
+            ref_id=payload["ref_id"],
+            producer_key=payload["producer_key"],
+            producer_title=payload["producer_title"],
+            digest=payload["digest"],
+            length=length,
+            created_at=payload["created_at"],
         )
 
 
 class HandoffStore:
     """Content-addressed, run-scoped storage for complete producer results.
 
-    Files live under ``<run_dir>/handoffs``. The path is derived only from the trusted run
-    directory and the content digest; the reference handed to the model is an opaque
+    Files live under ``<run_dir>/handoffs``. Legacy references are derived from the content
+    digest. Producer-scoped references also bind the run and trusted logical producer. Both use an
+    opaque
     ``ho-<24 hex>`` token that is validated against a strict pattern before any filesystem access,
     so a model can never express a host path.
     """
 
-    def __init__(self, root: str | Path, *, run_id: str) -> None:
+    def __init__(
+        self, root: str | Path, *, run_id: str, producer_scoped_refs: bool = False
+    ) -> None:
         if not run_id.strip():
             raise ValueError("handoff store requires a trusted run id")
         self.root = Path(root)
         self.run_id = run_id
+        self.producer_scoped_refs = producer_scoped_refs
+        self._write_lock = Lock()
 
     # -- paths --
 
@@ -149,7 +181,7 @@ class HandoffStore:
 
     @staticmethod
     def is_ref_id(value: str) -> bool:
-        return bool(_REF_ID_RE.match(value))
+        return bool(_REF_ID_RE.fullmatch(value))
 
     # -- write --
 
@@ -161,15 +193,27 @@ class HandoffStore:
         """
 
         digest = _digest(content)
-        ref_id = f"{REF_ID_PREFIX}{digest[:REF_ID_HEX_CHARS]}"
+        identity = (
+            _producer_ref_digest(self.run_id, producer_key, digest)
+            if self.producer_scoped_refs
+            else digest
+        )
+        ref_id = f"{REF_ID_PREFIX}{identity[:REF_ID_HEX_CHARS]}"
+        with self._write_lock:
+            return self._put(ref_id, producer_key, producer_title, content, digest)
+
+    def _put(
+        self, ref_id: str, producer_key: str, producer_title: str, content: str, digest: str
+    ) -> HandoffRef:
         payload_path = self._payload_path(ref_id)
         metadata_path = self._metadata_path(ref_id)
         if payload_path.exists() and metadata_path.exists():
-            existing = self.metadata(ref_id)
+            existing, _ = self.load(ref_id)
             if existing.digest != digest:
                 raise HandoffIntegrityError(f"handoff {ref_id} already stores different content")
-            stored, _ = self.load(ref_id)
-            return stored
+            if self.producer_scoped_refs and existing.producer_key != producer_key:
+                raise HandoffIntegrityError(f"handoff {ref_id} already belongs to another producer")
+            return existing
         ref = HandoffRef(
             ref_id=ref_id,
             producer_key=producer_key,
@@ -189,17 +233,20 @@ class HandoffStore:
     # -- read --
 
     def metadata(self, ref_id: str) -> HandoffRef:
+        ref, _ = self._read_metadata(ref_id)
+        return ref
+
+    def _read_metadata(self, ref_id: str) -> tuple[HandoffRef, bool]:
         if not self.is_ref_id(ref_id):
             raise HandoffNotFound(f"invalid handoff reference {ref_id!r}")
         metadata_path = self._metadata_path(ref_id)
         if not metadata_path.is_file():
             raise HandoffNotFound(f"handoff {ref_id} is not stored in this run")
         try:
-            payload = json.loads(metadata_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as error:
-            raise HandoffIntegrityError(
-                f"handoff {ref_id} metadata is unreadable: {error}"
-            ) from error
+            serialized = metadata_path.read_bytes().decode("utf-8")
+            payload = json.loads(serialized, object_pairs_hook=_unique_metadata)
+        except (OSError, ValueError, RecursionError) as error:
+            raise HandoffIntegrityError(f"handoff {ref_id} metadata is unreadable") from error
         if not isinstance(payload, dict):
             raise HandoffIntegrityError(f"handoff {ref_id} metadata is not an object")
         if payload.get("run_id") != self.run_id:
@@ -207,17 +254,40 @@ class HandoffStore:
         ref = HandoffRef.from_dict(payload)
         if payload.get("ref_id") != ref_id:
             raise HandoffIntegrityError(f"handoff {ref_id} metadata is inconsistent")
-        return ref
+        scoped_digest = _producer_ref_digest(self.run_id, ref.producer_key, ref.digest)
+        if ref_id not in {
+            f"{REF_ID_PREFIX}{ref.digest[:REF_ID_HEX_CHARS]}",
+            f"{REF_ID_PREFIX}{scoped_digest[:REF_ID_HEX_CHARS]}",
+        }:
+            raise HandoffIntegrityError(f"handoff {ref_id} does not match its stored identity")
+        # The old Windows writer expanded LF in both files. New metadata has LF
+        # separators, so its payload must pass verification without that compatibility step.
+        return ref, serialized.startswith("{\r\n")
 
-    def load(self, ref_id: str) -> tuple[HandoffRef, str]:
+    def load(
+        self, ref_id: str, *, expected_producer_key: str | None = None
+    ) -> tuple[HandoffRef, str]:
         """Return the stored reference and its verified full content."""
 
-        ref = self.metadata(ref_id)
+        ref, legacy_windows = self._read_metadata(ref_id)
+        if expected_producer_key is not None and ref.producer_key != expected_producer_key:
+            raise HandoffIntegrityError(
+                f"handoff {ref_id} does not belong to the expected producer"
+            )
         payload_path = self._payload_path(ref_id)
         if not payload_path.is_file():
             raise HandoffNotFound(f"handoff {ref_id} payload is missing")
-        content = payload_path.read_text(encoding="utf-8")
-        if _digest(content) != ref.digest:
+        try:
+            content = payload_path.read_bytes().decode("utf-8")
+        except (OSError, UnicodeError) as error:
+            raise HandoffIntegrityError(f"handoff {ref_id} payload is unreadable") from error
+        digest = _digest(content)
+        if digest != ref.digest and legacy_windows:
+            lf_content = content.replace("\r\n", "\n")
+            if "\r" not in lf_content and lf_content.replace("\n", "\r\n") == content:
+                content = lf_content
+                digest = _digest(content)
+        if digest != ref.digest:
             raise HandoffIntegrityError(f"handoff {ref_id} failed digest verification")
         if len(content) != ref.length:
             raise HandoffIntegrityError(f"handoff {ref_id} length does not match its metadata")
@@ -225,9 +295,16 @@ class HandoffStore:
 
 
 def _atomic_write_text(path: Path, content: str) -> None:
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(content, encoding="utf-8")
-    os.replace(temporary, path)
+    encoded = content.encode("utf-8")
+    with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".tmp", delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            stream.write(encoded)
+            stream.close()
+            os.replace(temporary, path)
+        finally:
+            stream.close()
+            temporary.unlink(missing_ok=True)
 
 
 @dataclass(frozen=True)

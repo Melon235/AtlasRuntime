@@ -9,11 +9,19 @@ from __future__ import annotations
 
 from datetime import date
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import yaml
 from anycode.types import MCPServerConfig
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 SchedulerPolicy = Literal["upstream_default", "capability", "context_aware", "cache_aware"]
 ContextPolicy = Literal["upstream_default", "task_scoped"]
@@ -23,6 +31,7 @@ RendererPolicy = Literal[
     "stable_deterministic",
 ]
 PromptLayoutPolicy = Literal["legacy", "shared_prefix"]
+ContextProtocol = Literal["legacy", "unified_v1"]
 
 # Only these policy/renderer pairs are honest for Stage 2; anything else fails fast.
 _ALLOWED_CONTEXT_MODES: frozenset[tuple[str, str]] = frozenset(
@@ -85,12 +94,14 @@ class ContextConfig(BaseModel):
     #: per-task dynamic text out of the worker system prompt and places the shared public block
     #: before the task-specific body. Ablation switch, default off.
     prompt_layout: PromptLayoutPolicy = "legacy"
+    protocol: ContextProtocol = "legacy"
     # Deprecated Stage 1/2 fields retained only so historical configs still parse.
     contextpilot_enabled: bool = False
     contextpilot: ContextPilotOptions = ContextPilotOptions()
 
     @model_validator(mode="after")
     def _validate_mode_pair(self) -> ContextConfig:
+        self.validate_protocol()
         if (self.policy, self.renderer) not in _ALLOWED_CONTEXT_MODES:
             raise ValueError(
                 "unsupported context policy/renderer pair: "
@@ -119,6 +130,33 @@ class ContextConfig(BaseModel):
                 "evidence, so it is refused rather than assumed"
             )
         return self
+
+    @model_serializer(mode="wrap")
+    def _serialize_without_legacy_protocol(
+        self, handler: SerializerFunctionWrapHandler
+    ) -> dict[str, Any]:
+        # Existing experiment digests also consume the serialized AtlasConfig directly.
+        payload = handler(self)
+        if self.protocol == "legacy":
+            payload.pop("protocol", None)
+        return payload
+
+    def validate_protocol(self) -> None:
+        """Fail closed even when a programmatic model_copy bypassed field validation."""
+
+        if self.protocol == "legacy":
+            return
+        if self.protocol != "unified_v1" or (
+            self.policy != "task_scoped"
+            or self.renderer != "stable_deterministic"
+            or self.transform.name != "identity"
+            or self.prompt_layout != "legacy"
+            or self.contextpilot_enabled
+        ):
+            raise ValueError(
+                "context.protocol='unified_v1' requires task_scoped, stable_deterministic, "
+                "identity transform, legacy prompt layout and ContextPilot disabled"
+            )
 
 
 class SchedulerConfig(BaseModel):

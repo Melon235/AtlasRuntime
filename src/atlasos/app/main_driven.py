@@ -41,13 +41,14 @@ import contextlib
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from anycode import AgentConfig, OrchestratorConfig, TaskSpec, TeamConfig
 from anycode.identity.context import ExecutionContext
@@ -59,6 +60,7 @@ from anycode.types import (
     ProviderResilienceConfig,
     RetryPolicy,
     RunnerStreamingConfig,
+    TextBlock,
     ToolSecurityPolicy,
 )
 from dotenv import load_dotenv
@@ -92,6 +94,7 @@ from atlasos.delegation.capability_card import (
     WorkerCapabilityCard,
     build_card,
 )
+from atlasos.delegation.dynamic_context import DynamicContextAdapter, DynamicContextOptions
 from atlasos.delegation.exposure import (
     LEVELS as EXPOSURE_LEVELS,
 )
@@ -101,7 +104,7 @@ from atlasos.delegation.exposure import (
 )
 from atlasos.delegation.handoff import handoffs_root, index_path
 from atlasos.delegation.tool import DEFAULT_DESCRIPTION as DELEGATE_TASK_DESCRIPTION
-from atlasos.delegation.tool import STAGE_M_DELEGATE_TOOL
+from atlasos.delegation.tool import DYNAMIC_CONTEXT_DESCRIPTION, STAGE_M_DELEGATE_TOOL
 from atlasos.delegation.usage import UsageAttributionHook
 from atlasos.handoff import HandoffStore
 from atlasos.history_compaction import (
@@ -113,10 +116,11 @@ from atlasos.integrations.anycode_engine import AtlasContextEngine
 from atlasos.integrations.deepseek import DeepSeekAdapter, measure_request_context
 from atlasos.ledger import SQLiteActionLedgerStore
 from atlasos.metrics.requests import JournaledAdapter, RequestJournal
+from atlasos.planning.strict_json import StrictJSONError, strict_json_loads
 from atlasos.sandbox.tools import TOOL_ERROR_MODE_CORRECTED, TOOL_ERROR_MODES
 from atlasos.tool_result_offload import TOOL_RESULT_MODES, ToolResultIngressRuntime
 from atlasos.tools import AtlasToolRuntime
-from atlasos.tools.conversation import reset_current_task_id, set_current_task_id
+from atlasos.tools.conversation import CURRENT_TASK_ID, reset_current_task_id, set_current_task_id
 from atlasos.trajectory.payloads import (
     EXECUTION_INTEGRITY_OFF,
     EXECUTION_INTEGRITY_RECORD,
@@ -219,6 +223,56 @@ class GoalContextExperiment:
 
 
 @dataclass(frozen=True)
+class FinalOutputContract:
+    """Trusted task-level contract. JSON shape uses the task's public requirements."""
+
+    kind: Literal["free_text", "structured_json", "artifact"] = "free_text"
+    version: Literal["goal-final-output-v1"] = "goal-final-output-v1"
+    required_keys: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.version != "goal-final-output-v1" or self.kind not in (
+            "free_text",
+            "structured_json",
+            "artifact",
+        ):
+            raise ValueError("unsupported final output contract")
+        if self.required_keys and (
+            self.kind != "structured_json"
+            or len(self.required_keys) != len(set(self.required_keys))
+            or any(not key.strip() for key in self.required_keys)
+        ):
+            raise ValueError("required keys must be distinct nonempty JSON keys")
+
+    def prompt(self) -> str:
+        if self.kind == "structured_json":
+            keys = (
+                " Required top-level keys: " + json.dumps(self.required_keys, ensure_ascii=False)
+                if self.required_keys
+                else ""
+            )
+            return (
+                "FINAL DELIVERY: Return one raw JSON object matching the public task's field "
+                "requirements. Do not add Markdown fences, explanation, duplicate keys, another "
+                "object, or textual tool calls. Real tool calls may be used on intermediate "
+                "turns when the tools are available." + keys
+            )
+        if self.kind == "artifact":
+            return "FINAL DELIVERY: Deliver the requested changes in the workspace for Host export."
+        return "FINAL DELIVERY: The final reply may be free text."
+
+
+def _validate_final_json(output: str, required_keys: tuple[str, ...] = ()) -> str | None:
+    try:
+        value = strict_json_loads(output)
+    except StrictJSONError:
+        return "INVALID_JSON"
+    if not isinstance(value, dict):
+        return "INVALID_JSON"
+    return "OUTPUT_FIELDS_MISMATCH" if required_keys and set(value) != set(required_keys) else None
+
+
+@dataclass(frozen=True)
 class GoalRunOptions:
     """Everything one main-driven goal session needs."""
 
@@ -286,8 +340,20 @@ class GoalRunOptions:
     provider_retries: bool = True
     require_reported_usage: bool = False
     context_experiment: GoalContextExperiment | None = None
+    dynamic_context: DynamicContextOptions | None = None
+    final_output: FinalOutputContract | None = None
+    main_tool_allowlist: frozenset[str] | None = None
+    worker_tool_allowlist: frozenset[str] | None = None
 
     def __post_init__(self) -> None:
+        if (
+            self.final_output is not None
+            and self.final_output.kind == "artifact"
+            and self.sandbox is None
+        ):
+            raise ValueError("artifact output requires a sandbox export")
+        if self.dynamic_context is not None and not self.delegation.enabled:
+            raise ValueError("Dynamic Context requires delegation to be enabled")
         if self.context_experiment is not None and (
             self.delegation.enabled or self.sandbox is None or self.preflight_profile != "benchmark"
         ):
@@ -456,6 +522,7 @@ CLASSIFIED_FAILURE_KINDS: tuple[str, ...] = (
     "budget_exhaustion",
     "main_max_turns",
     "acceptance_failed",
+    "invalid_final_output",
     "provider_error",
 )
 
@@ -607,24 +674,108 @@ def _context_metrics(
     }
 
 
+def _admit_dynamic_storage(
+    run_dir: Path, runs_root: Path, workspace_root: Path, source_repo: Path | None
+) -> str:
+    if source_repo is None:
+        raise ValueError("Unified Dynamic requires an isolated project sandbox for private storage")
+    if run_dir.parent != runs_root:
+        raise ValueError(
+            "Unified Dynamic run_id must identify a directory directly under runs_root"
+        )
+    for project_root in (source_repo, workspace_root):
+        if runs_root.is_relative_to(project_root) or project_root.is_relative_to(runs_root):
+            raise ValueError("Unified Dynamic runs_root must be disjoint from the project paths")
+
+    try:
+        source_top = (
+            subprocess.run(
+                ["git", "-C", str(source_repo), "rev-parse", "--show-toplevel"],
+                check=True,
+                capture_output=True,
+                timeout=30,
+            )
+            .stdout.decode("utf-8")
+            .rstrip("\r\n")
+        )
+        if Path(source_top).resolve() != source_repo:
+            raise ValueError("Unified Dynamic sandbox source must be the Git repository root")
+        source_commit = (
+            subprocess.run(
+                ["git", "-C", str(source_repo), "rev-parse", "--verify", "HEAD^{commit}"],
+                check=True,
+                capture_output=True,
+                timeout=30,
+            )
+            .stdout.decode("ascii")
+            .strip()
+        )
+        # The sandbox receives a Git bundle of HEAD, including reachable history. Ignored and
+        # untracked host files stay behind. Recognizable private artifacts in the bundle would
+        # also be available to sandbox shell tools, even if removed from the current checkout.
+        private_history = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(source_repo),
+                "log",
+                "--full-history",
+                "-1",
+                "--format=%H",
+                source_commit,
+                "--",
+                ":(icase,glob)**/handoffs/ho-*.txt",
+                ":(icase,glob)**/handoffs/ho-*.json",
+                ":(icase,glob)**/delegation/handoffs.json",
+                ":(icase,glob)**/tool_conversations.json",
+                ":(icase,glob)**/provider_requests.json",
+                ":(icase,glob)**/delegation_cancelled.json",
+                ":(icase,glob)**/sandbox_bindings.db",
+                f":(icase,glob)**/{PRIVATE_PAYLOAD_ROOT}/{PRIVATE_PAYLOAD_FILE}",
+            ],
+            check=True,
+            capture_output=True,
+            timeout=30,
+        ).stdout
+    except (OSError, UnicodeError, subprocess.SubprocessError) as error:
+        raise ValueError("Unified Dynamic could not verify its sandbox source history") from error
+    if private_history:
+        raise ValueError(
+            "Unified Dynamic sandbox source history contains private runtime artifacts"
+        )
+    return source_commit
+
+
 async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
     """Run one natural-language goal through the Main-driven delegation plane."""
 
     run_id = options.run_id or f"goal-{uuid.uuid4().hex}"
     runs_root = options.runs_root.resolve()
     run_dir = runs_root / run_id
-    run_dir.mkdir(parents=True, exist_ok=False)
+    if options.dynamic_context is None:
+        run_dir.mkdir(parents=True, exist_ok=False)
     # In sandbox mode the workspace is the sandbox's, and the Host path is only an evidence label:
     # what gets provisioned is the source repository, never the Host working directory.
     sandboxed = options.sandbox is not None
     workspace_root = options.workspace_root.resolve()
+    source_repo = None
+    admitted_source_commit = None
     if sandboxed:
         assert options.sandbox is not None
         source_repo = options.sandbox.source_repo.resolve()
         if not source_repo.is_dir():
             raise SystemExit(f"sandbox source repository does not exist: {source_repo}")
-    elif not workspace_root.is_dir():
+    elif options.dynamic_context is None and not workspace_root.is_dir():
         raise SystemExit(f"workspace does not exist: {workspace_root}")
+    if options.dynamic_context is not None:
+        if Path(run_id).name != run_id:
+            raise ValueError("Unified Dynamic run_id must be a single path component")
+        # Resolve existing junctions and symlinks before checking the boundary or creating state.
+        run_dir = run_dir.resolve()
+        admitted_source_commit = await asyncio.to_thread(
+            _admit_dynamic_storage, run_dir, runs_root, workspace_root, source_repo
+        )
+        run_dir.mkdir(parents=True, exist_ok=False)
     #: The workspace path every tool, ownership check and child sees.
     tool_workspace = SANDBOX_WORKSPACE_ROOT if sandboxed else str(workspace_root)
 
@@ -640,6 +791,21 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
     main_task_id = f"{run_id}-main"
     main_worker_id = f"{run_id}-main-worker"
     main_agent_name = MAIN_AGENT_NAME
+    handoff_store = HandoffStore(
+        handoffs_root(run_dir),
+        run_id=run_id,
+        producer_scoped_refs=options.dynamic_context is not None,
+    )
+    dynamic_context = (
+        DynamicContextAdapter(
+            parent_task_id=main_task_id,
+            goal=options.goal,
+            options=options.dynamic_context,
+            handoffs=handoff_store,
+        )
+        if options.dynamic_context is not None
+        else None
+    )
 
     # A live run must pass admission before any provider is built or any sandbox is started. A
     # deterministic test injects a factory and skips it: the report describes the live
@@ -665,7 +831,28 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
     request_journal = RequestJournal(
         run_id=run_id, provider=options.provider, requested_model=options.model
     )
+
+    def measure_goal_context(messages: list[Any], request_options: Any) -> dict[str, Any]:
+        task_id = CURRENT_TASK_ID.get()
+        is_main = task_id == main_task_id
+        return {
+            **measure_request_context(messages, request_options),
+            "task_id": task_id,
+            "role": "main" if is_main else "worker" if task_id is not None else None,
+            "round": service.rounds if service is not None else 0,
+            "final_output_contract": (
+                options.final_output.version
+                if options.final_output is not None and is_main
+                else None
+            ),
+            "final_output_kind": (
+                options.final_output.kind if options.final_output is not None and is_main else None
+            ),
+        }
+
     measure_context = measure_request_context if options.context_experiment is not None else None
+    if dynamic_context is not None:
+        measure_context = dynamic_context.measure_request
     if options.provider_factory is None:
         if not os.environ.get("DEEPSEEK_API_KEY"):
             raise SystemExit(
@@ -679,6 +866,9 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
                     max_retries=None if options.provider_retries else 0,
                     model=options.model,
                     require_reported_usage=options.require_reported_usage,
+                    on_transport=lambda event: request_journal.observe_transport(
+                        CURRENT_TASK_ID.get(), event
+                    ),
                     on_call=(
                         lambda observation: request_journal.observe_direct_provider_usage(
                             observation.usage.model_dump(exclude={"cache_hit_ratio"})
@@ -689,13 +879,19 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
                 ),
                 request_journal,
                 measure_context=measure_context,
+                measure_request=measure_goal_context,
             ),
         )
     else:
         factory = options.provider_factory
         _register_provider(
             provider_name,
-            lambda: JournaledAdapter(factory(), request_journal, measure_context=measure_context),
+            lambda: JournaledAdapter(
+                factory(),
+                request_journal,
+                measure_context=measure_context,
+                measure_request=measure_goal_context,
+            ),
         )
 
     tool_security = ToolSecurityPolicy(workspace_root=tool_workspace)
@@ -742,13 +938,13 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
         else None
     )
 
-    handoff_store = HandoffStore(handoffs_root(run_dir), run_id=run_id)
     handoff_index = DelegatedResultIndex(run_id=run_id, path=index_path(run_dir))
     reader = DelegatedResultReader(
         store=handoff_store,
         index=handoff_index,
         parent_task_id=main_task_id,
         parent_agent=main_agent_name,
+        require_run_binding=dynamic_context is not None,
     )
 
     if options.worker_exposure not in EXPOSURE_LEVELS:
@@ -761,9 +957,21 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
     delegate_description = render_exposure(
         options.worker_exposure,
         worker_cards,
-        base_description=DELEGATE_TASK_DESCRIPTION,
+        base_description=(
+            DYNAMIC_CONTEXT_DESCRIPTION
+            if dynamic_context is not None
+            else DELEGATE_TASK_DESCRIPTION
+        ),
     )
-    delegate_tool = DelegateTasksTool(description=delegate_description)
+    if dynamic_context is not None and dynamic_context.independent_consumption is not None:
+        delegate_description = delegate_description.replace(
+            "Supply an objective and background for each subtask.",
+            "Supply an objective and background, except that an assignment covered by the "
+            "Host independent consumption contract may supply only its exact selected ref.",
+        )
+    delegate_tool = DelegateTasksTool(
+        description=delegate_description, unified_context=dynamic_context is not None
+    )
     # Ablation: with delegation disabled neither tool exists, so the Main cannot delegate at all
     # and the run is a plain single-agent baseline.
     core_tools = (
@@ -780,6 +988,7 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
     ingress: ToolResultIngressRuntime | None = None
     main_result: Any | None = None
     failure: str | None = None
+    cancelled = False
     sandbox_failure: str | None = None
     exported: dict[str, Any] | None = None
     acceptance_result: dict[str, Any] | None = None
@@ -797,11 +1006,16 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
                 run_dir=run_dir,
                 recorder=recorder,
             )
-            await sandbox.start(
+            binding = await sandbox.start(
                 task_id=main_task_id,
                 context=main_context,
                 worker_id=main_worker_id,
             )
+            if (
+                admitted_source_commit is not None
+                and binding.source_commit != admitted_source_commit
+            ):
+                raise ValueError("Unified Dynamic sandbox source changed after storage admission")
         if options.public_tests is not None:
             if sandbox is None:
                 raise SystemExit(
@@ -885,15 +1099,50 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
                 provider_resilience=resilience,
                 ownership=ownership,
                 granted_write_paths=dict(options.child_write_grants),
+                dynamic_context=dynamic_context,
+                worker_tool_allowlist=(
+                    frozenset(runtime.agent_tools).intersection(options.worker_tool_allowlist)
+                    if options.worker_tool_allowlist is not None
+                    else frozenset(runtime.agent_tools)
+                    if options.final_output is not None
+                    else None
+                ),
             )
             delegate_tool.bind(service)
+
+        main_tools = list(runtime.agent_tools)
+        if options.main_tool_allowlist is not None:
+            main_tools = [name for name in main_tools if name in options.main_tool_allowlist]
+        if options.final_output is not None or options.main_tool_allowlist is not None:
+            base_prompt = (
+                options.main_prompt.text
+                if options.main_prompt is not None
+                else "ATLAS MAIN AGENT\nOwn the goal end to end. Use supplied evidence, verify "
+                "your result, and use only the callable tools listed for this run."
+            )
+            tool_declaration = ", ".join(main_tools) if main_tools else "(none)"
+            prompt = (
+                base_prompt
+                + "\n\nCALLABLE TOOLS FOR THIS RUN: "
+                + tool_declaration
+                + "\nNever emulate a tool call in text."
+            )
+            if {"delegate_read", "delegate_tasks"} <= set(main_tools):
+                prompt += (
+                    "\nUse delegate_tasks for independent work; Host decides admission. "
+                    "Workers do not see your history. Use delegate_read to fetch an authorized "
+                    "result when the preview is insufficient. Integrate and verify child outputs."
+                )
+            if options.final_output is not None:
+                prompt += "\n\n" + options.final_output.prompt()
+            main_prompt = MainPromptSpec(version="main-task-contract-v1", text=prompt)
 
         main_config = AgentConfig(
             name=main_agent_name,
             model=options.model,
             provider=provider_name,
             system_prompt=main_prompt.text,
-            tools=list(runtime.agent_tools),
+            tools=main_tools,
             max_turns=options.max_turns,
             tool_security=tool_security,
             provider_resilience=resilience,
@@ -906,6 +1155,7 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
             tool_runtime=runtime,
             budget_state=budget_state,
             compaction=history,
+            restrict_agent_tools=options.main_tool_allowlist is not None,
         )
         # Provider-reported usage of the Main, including the cache split that AnyCode's usage
         # merge discards.
@@ -913,7 +1163,11 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
         team = engine.create_team("goal", TeamConfig(name="goal", agents=[main_config]))
         task = TaskSpec(
             title="main-driven goal",
-            description=options.goal,
+            description=(
+                f"{options.goal}\n\n{dynamic_context.main_disclosure()}"
+                if dynamic_context is not None
+                else options.goal
+            ),
             assignee=main_agent_name,
         )
         token = set_current_task_id(main_task_id)
@@ -922,6 +1176,8 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
         finally:
             reset_current_task_id(token)
         main_result = team_result.agent_results.get(main_agent_name)
+        if service is not None and service.internal_failure is not None:
+            failure = service.internal_failure
         if sandbox is not None:
             # Export before teardown: the patch and the workspace copy are the run's artifacts, and
             # they can only be read while the binding is alive.
@@ -935,6 +1191,7 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
                 )
     except BaseException as error:  # noqa: BLE001 - recorded, then classified below
         failure = safe_exception_message(error)
+        cancelled = isinstance(error, asyncio.CancelledError)
         if not isinstance(error, Exception):
             raise
     finally:
@@ -945,6 +1202,7 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
                 failure = failure or safe_exception_message(error)
         if service is not None:
             await service.aclose()
+            failure = service.internal_failure or failure
         if runtime is not None:
             with contextlib.suppress(Exception):
                 await runtime.close()
@@ -956,6 +1214,24 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
                 failure = failure or sandbox_failure
         with contextlib.suppress(Exception):
             await idempotency.teardown()
+        if dynamic_context is not None and budget_state is not None:
+            budget_state.finalize()
+        if dynamic_context is not None and cancelled and service is not None:
+            request_journal.settle_open()
+            with contextlib.suppress(OSError):
+                (run_dir / "delegation_cancelled.json").write_text(
+                    json.dumps(
+                        {
+                            "status": "cancelled",
+                            "internal_error": service.internal_error,
+                            "delegation": service.evidence().as_dict(),
+                            "budget": budget_state.as_dict() if budget_state is not None else None,
+                            "model_requests": request_journal.snapshot(),
+                        },
+                        indent=2,
+                    ),
+                    encoding="utf-8",
+                )
 
     # Close the journal before the session is assembled: a request that never reached a terminal
     # state is reported as exactly that, and its usage stays unknown.
@@ -1022,7 +1298,38 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
     acceptance_verdict = (
         acceptance_result["verdict"] if acceptance_result is not None else "NOT_CONFIGURED"
     )
-    succeeded = execution_succeeded and acceptance_verdict in ("PASS", "NOT_CONFIGURED")
+    output_contract = options.final_output
+    output_error = None
+    if execution_succeeded and output_contract is not None and main_result is not None:
+        if output_contract.kind == "structured_json":
+            # The runner can reuse earlier assistant text for an empty terminal turn. Validate
+            # only the actual final assistant message and preserve its text without extraction.
+            terminal = next(
+                (
+                    message
+                    for message in reversed(main_result.messages)
+                    if message.role == "assistant"
+                ),
+                None,
+            )
+            main_output = (
+                "".join(block.text for block in terminal.content if isinstance(block, TextBlock))
+                if terminal is not None
+                else ""
+            )
+            output_error = (
+                "INVALID_JSON"
+                if terminal is None
+                or any(not isinstance(block, TextBlock) for block in terminal.content)
+                else _validate_final_json(main_output, output_contract.required_keys)
+            )
+        elif output_contract.kind == "artifact" and exported is None:
+            output_error = "ARTIFACT_MISSING"
+    succeeded = (
+        execution_succeeded
+        and acceptance_verdict in ("PASS", "NOT_CONFIGURED")
+        and output_error is None
+    )
     with contextlib.suppress(Exception):
         recorder.record_run_terminal(
             status="completed" if succeeded else "failed",
@@ -1053,6 +1360,9 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
         succeeded=succeeded,
         provider_error=provider_evidence,
     )
+    if output_error is not None and acceptance_verdict in ("PASS", "NOT_CONFIGURED"):
+        assert failure_record is not None
+        failure_record.update(kind="invalid_final_output", message=output_error)
     session: dict[str, Any] = {
         "run_id": run_id,
         "mode": "main_driven",
@@ -1066,7 +1376,28 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
         # Prompt identity of this run. ``source`` says whether the Host selected a prompt or the
         # shipped default was used, so a reader never has to infer it from a digest.
         "main_prompt": main_prompt.evidence(
-            source="default" if options.main_prompt is None else "override"
+            source=(
+                "task_contract"
+                if options.final_output is not None or options.main_tool_allowlist is not None
+                else "default"
+                if options.main_prompt is None
+                else "override"
+            )
+        ),
+        **(
+            {
+                "final_output": {
+                    "version": output_contract.version,
+                    "kind": output_contract.kind,
+                    "required_keys": list(output_contract.required_keys),
+                    "provider_response_format": None,
+                    "validation": (
+                        output_error or ("passed" if execution_succeeded else "not_evaluated")
+                    ),
+                }
+            }
+            if output_contract is not None
+            else {}
         ),
         "status": "succeeded" if succeeded else "failed",
         "execution_succeeded": execution_succeeded,
@@ -1126,6 +1457,8 @@ async def run_goal(options: GoalRunOptions) -> dict[str, Any]:
         "tool_error_mode": options.tool_error_mode,
         "execution_integrity": _integrity_evidence(payload_corpus, run_dir),
     }
+    if dynamic_context is not None:
+        session["dynamic_context"] = dynamic_context.evidence()
     if history is not None and ingress is not None:
         session["context_experiment"] = {
             "history": history.metrics_dict(),

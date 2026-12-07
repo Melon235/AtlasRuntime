@@ -27,6 +27,14 @@ from atlasos.app.service import (
     ReadOnlyMode,
     RecoveryAuthorityUnavailable,
 )
+from atlasos.app.workbench import (
+    Workbench,
+    WorkbenchError,
+    WorkbenchFixture,
+    WorkbenchProfile,
+    create_workbench_router,
+    local_origin,
+)
 
 STATIC = Path(__file__).resolve().parent / "static"
 INDEX = STATIC / "index.html"
@@ -63,6 +71,10 @@ def create_app(
     provider: str = "deepseek",
     sandbox_enabled: bool = True,
     sandbox_image: str | None = None,
+    workbench_profiles: tuple[WorkbenchProfile, ...] | None = None,
+    workbench_fixtures: tuple[WorkbenchFixture, ...] = (),
+    local_mcp: bool = False,
+    workspace_roots: tuple[Path, ...] | None = None,
 ) -> FastAPI:
     runs_root = Path(runs_root).resolve()
     service = AtlasApplicationService(
@@ -70,6 +82,7 @@ def create_app(
         provider=provider,
         sandbox_enabled=sandbox_enabled,
         sandbox_image=sandbox_image,
+        workspace_roots=workspace_roots,
     )
     pinned = list(replay_roots or [])
     live_root = None
@@ -145,6 +158,71 @@ def create_app(
         )
 
     app.include_router(create_replay_router(replay_service))
+    workbench = Workbench(
+        service,
+        replay_service,
+        workbench_profiles,
+        read_only=read_only,
+        fixtures=workbench_fixtures,
+    )
+    if local_mcp:
+        from atlasos.app.tool_governance import local_host
+
+        if "local-tools" in workbench.profiles:
+            raise ValueError("duplicate local local tool profile")
+        workbench.profiles["local-tools"] = WorkbenchProfile(
+            "local-tools",
+            "main_direct",
+            "mcp",
+            "Local MCP / human approval",
+            model="deterministic-mcp",
+            mcp_host=local_host(),
+        )
+    app.state.workbench = workbench
+    app.include_router(create_workbench_router(workbench))
+    from atlasos.app.observability import create_observability_router
+
+    app.include_router(create_observability_router(workbench))
+
+    @app.get("/workbench", include_in_schema=False, response_model=None)
+    @app.get("/workbench/runs/{run_id}", include_in_schema=False, response_model=None)
+    def workbench_page(request: Request, run_id: str | None = None) -> FileResponse | JSONResponse:
+        del run_id
+        try:
+            local_origin(request)
+        except WorkbenchError as error:
+            return JSONResponse(error.body, status_code=error.status)
+        return FileResponse(
+            STATIC / "workbench.html",
+            headers={
+                "Cache-Control": "no-store",
+                "Content-Security-Policy": (
+                    "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
+                    "style-src 'self' 'unsafe-inline'"
+                ),
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
+    @app.get("/workbench/assets/{name}", include_in_schema=False, response_model=None)
+    def workbench_asset(name: str, request: Request) -> FileResponse | JSONResponse:
+        types = {
+            "workbench.css": "text/css",
+            "workbench.js": "text/javascript",
+            "workbench-state.js": "text/javascript",
+            "workbench-i18n.js": "text/javascript",
+            "product-ui.js": "text/javascript",
+            "observability.js": "text/javascript",
+            "tool-governance.js": "text/javascript",
+            "observability.css": "text/css",
+        }
+        try:
+            local_origin(request)
+        except WorkbenchError as error:
+            return JSONResponse(error.body, status_code=error.status)
+        if name not in types:
+            return JSONResponse({"error": "asset unavailable"}, status_code=404)
+        return FileResponse(STATIC / name, media_type=types[name])
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
@@ -299,6 +377,26 @@ def create_app(
     @app.get("/replay")
     def replay_page() -> FileResponse:
         return FileResponse(REPLAY_INDEX)
+
+    @app.get("/replay/cases", response_class=FileResponse)
+    def replay_cases_page() -> FileResponse:
+        return FileResponse(
+            STATIC / "replay-cases.html",
+            headers={
+                "content-security-policy": (
+                    "default-src 'none'; script-src 'self'; style-src 'self'; "
+                    "connect-src 'self'; img-src data:; base-uri 'none'; frame-ancestors 'none'"
+                )
+            },
+        )
+
+    @app.get("/replay/cases.css", include_in_schema=False)
+    def replay_cases_styles() -> FileResponse:
+        return FileResponse(STATIC / "replay-cases.css", media_type="text/css")
+
+    @app.get("/replay/cases.js", include_in_schema=False)
+    def replay_cases_script() -> FileResponse:
+        return FileResponse(STATIC / "replay-cases.js", media_type="text/javascript")
 
     @app.get("/workbench-labels.js", include_in_schema=False)
     def workbench_labels() -> FileResponse:

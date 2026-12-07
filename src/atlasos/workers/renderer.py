@@ -111,7 +111,6 @@ def render_worker_context(
     """
 
     selected = PromptLayout(layout)
-    trusted = _trusted_sections(profile)
     if selected is PromptLayout.SHARED_PREFIX:
         if task.background is not None:
             # Refusing beats silently dropping the only carrier of this fact: the shared-prefix
@@ -120,8 +119,13 @@ def render_worker_context(
                 "shared_prefix worker layout does not carry a caller-supplied background; "
                 "deliver it in the task turn or use the legacy layout"
             )
-        return trusted + _SHARED_PREFIX_TASK_DELIVERY
-    return trusted + _untrusted_task_section(task)
+        return render_worker_profile(profile)
+    return _trusted_sections(profile) + _untrusted_task_section(task)
+
+
+def render_worker_profile(profile: WorkerProfile) -> str:
+    """Trusted system prompt for a worker receiving its assignment in the user turn."""
+    return _trusted_sections(profile) + _SHARED_PREFIX_TASK_DELIVERY
 
 
 def render_worker_context_hash(profile: WorkerProfile, task: WorkerTaskContext) -> str:

@@ -12,6 +12,7 @@ import contextvars
 import json
 import os
 import uuid
+from collections.abc import Callable
 from contextvars import ContextVar, Token
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,7 @@ from anycode.types import (
     LLMResponse,
     RunnerOptions,
     StopReason,
+    ToolUseBlock,
     ToolUseContext,
 )
 
@@ -158,11 +160,13 @@ class AtlasAgentRunner(AgentRunner):
         *args: Any,
         tool_runtime: Any,
         suspension_coordinator: Any,
+        on_unavailable_tool: Callable[[ToolUseBlock, TrajectoryCorrelation], None] | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(*args, **kwargs)
         self._atlas_tool_runtime = tool_runtime
         self._suspension_coordinator = suspension_coordinator
+        self._on_unavailable_tool = on_unavailable_tool
 
     async def _execute_tool_blocks(  # type: ignore[override]
         self,
@@ -193,6 +197,9 @@ class AtlasAgentRunner(AgentRunner):
                     ordinal=index,
                     input_digest=input_digest,
                 )
+                correlation = projection.model_copy(
+                    update={"ordinal": index, "call_id": block.id, "tool_id": logical}
+                )
                 try:  # noqa: SIM105
                     recorder.record_action_proposed(
                         model_response_id=model_response_id,
@@ -205,18 +212,17 @@ class AtlasAgentRunner(AgentRunner):
                         input_size=size_of(block.input),
                         input_ref=input_ref,
                         input_state=input_state,
-                        correlation=projection.model_copy(
-                            update={
-                                "model_response_id": model_response_id,
-                                "ordinal": index,
-                                "call_id": block.id,
-                                "tool_id": logical,
-                                "task_id": _context_attribute(ctx, "task_id"),
-                            }
-                        ),
+                        correlation=correlation,
                     )
                 except Exception:  # noqa: BLE001 - evidence is optional
                     pass
+                if (
+                    self._on_unavailable_tool is not None
+                    and self._options.allowed_tools is not None
+                    and block.name not in self._options.allowed_tools
+                ):
+                    # AnyCode rejects this request before dispatching to the scoped executor.
+                    self._on_unavailable_tool(block, correlation)
 
         if self._suspension_coordinator is None:
             return await self._execute_with_batch_context(
@@ -439,12 +445,14 @@ class AtlasToolAgent(Agent):
         conversation_store: ConversationStore,
         tool_runtime: Any | None = None,
         budget_hook: RunBudgetHook | None = None,
+        on_unavailable_tool: Callable[[ToolUseBlock, TrajectoryCorrelation], None] | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(*args, **kwargs)
         self._conversation_store = conversation_store
         self._atlas_tool_runtime = tool_runtime
         self._budget_hook = budget_hook
+        self._on_unavailable_tool = on_unavailable_tool
 
     async def _execute_run(self, messages: list[LLMMessage]) -> AgentRunResult:
         result = await super()._execute_run(messages)
@@ -555,6 +563,7 @@ class AtlasToolAgent(Agent):
             options,
             tool_runtime=self._atlas_tool_runtime,
             suspension_coordinator=self._atlas_tool_runtime.suspension_coordinator,
+            on_unavailable_tool=self._on_unavailable_tool,
             tracer=self._tracer,
             guardrail_config=self._guardrail_config,
             hooks=self._hooks,

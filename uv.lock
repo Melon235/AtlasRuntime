@@ -341,6 +341,9 @@ evaluation = [
     { name = "inspect-ai" },
     { name = "matplotlib" },
 ]
+mcp = [
+    { name = "mcp" },
+]
 sandbox = [
     { name = "daytona" },
     { name = "opensandbox" },
@@ -362,6 +365,7 @@ requires-dist = [
     { name = "httpx", marker = "extra == 'app'", specifier = ">=0.27" },
     { name = "inspect-ai", marker = "extra == 'evaluation'", specifier = ">=0.3.287" },
     { name = "matplotlib", marker = "extra == 'evaluation'", specifier = ">=3.9" },
+    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.10,<2" },
     { name = "mcp", marker = "extra == 'tools'", specifier = ">=1.10,<2" },
     { name = "opensandbox", marker = "extra == 'sandbox'", specifier = ">=1.2,<2" },
     { name = "pydantic", specifier = ">=2.9" },
@@ -376,7 +380,7 @@ requires-dist = [
     { name = "typer", marker = "extra == 'app'", specifier = ">=0.12" },
     { name = "uvicorn", marker = "extra == 'app'", specifier = ">=0.30" },
 ]
-provides-extras = ["contextpilot", "tools", "sandbox", "evaluation", "app", "dev"]
+provides-extras = ["mcp", "contextpilot", "tools", "sandbox", "evaluation", "app", "dev"]
 
 [[package]]
 name = "attrs"

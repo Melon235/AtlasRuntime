@@ -8,6 +8,8 @@ upstream task state, and experiment persistence.
 
 from __future__ import annotations
 
+import asyncio
+import json
 import time
 import uuid
 from collections.abc import Callable, Sequence
@@ -29,7 +31,7 @@ from anycode.plugins.registry import register_provider_factory
 from anycode.runstore.store import FilesystemRunStore
 from anycode.tasks.queue import TaskQueue
 from anycode.types import LLMAdapter, OrchestratorEvent, ToolDefinition, ToolUseContext
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from atlasos.approvals.resume import ResumeOutcome, resume_execution_suspension
 from atlasos.approvals.store import SQLiteApprovalStore
@@ -42,12 +44,15 @@ from atlasos.context import (
     StablePromptRenderer,
     TaskScopedSelector,
 )
+from atlasos.context.models import ContextCorrupt, ContextScope, ScopedContextRef
+from atlasos.context.store import RunScopedContextStore
 from atlasos.context.task_prompt import AtlasTaskPromptBuilder
 from atlasos.context.transform import (
     ContextPilotDedupTransform,
     ContextTransform,
     IdentityContextTransform,
 )
+from atlasos.context.unified_prompt import ContextObservedAdapter, UnifiedTaskPromptBuilder
 from atlasos.durability import (
     AtlasSessionManifest,
     completed_task_ids,
@@ -58,6 +63,8 @@ from atlasos.durability import (
     workflow_hash,
     write_manifest,
 )
+from atlasos.durability.context_rebuild import UnifiedCheckpointStore, rebuild_unified_context_store
+from atlasos.durability.manifest import ManifestMismatch
 from atlasos.experiments import (
     ExperimentStore,
     configuration_hash,
@@ -213,6 +220,9 @@ class AtlasRunResult(BaseModel):
     request_sequence: list[str] | None = None
     stress_scale: str | None = None
 
+    context_protocol: Literal["legacy", "unified_v1", "upstream_default"] = "upstream_default"
+    context_evidence: dict[str, dict[str, Any]] | None = None
+
     # Stage 4 placement planning (pre-placement; not dynamic scheduling).
     placement_policy: str = "bypass"
     placement_weights: dict[str, float] = Field(default_factory=dict)
@@ -293,7 +303,9 @@ class AtlasRuntime:
         self._selector: TaskScopedSelector | None = None
         self._renderer: PromptRenderer | None = None
         self._transform: ContextTransform | None = None
-        self._prompt_builder: AtlasTaskPromptBuilder | None = None
+        self._unified_store: RunScopedContextStore | None = None
+        self._recovered_context_refs: dict[str, ScopedContextRef] = {}
+        self._prompt_builder: AtlasTaskPromptBuilder | UnifiedTaskPromptBuilder | None = None
         self._render_info: dict[str, _RenderInfo] = {}
 
     @classmethod
@@ -458,6 +470,8 @@ class AtlasRuntime:
     def context_blocks(self) -> list[ContextBlock]:
         """Observation only: logical blocks currently held by the derived store."""
 
+        if isinstance(self._prompt_builder, UnifiedTaskPromptBuilder):
+            return self._prompt_builder.context_blocks()
         if self._store is None:
             return []
         return self._store.all_blocks()
@@ -499,7 +513,7 @@ class AtlasRuntime:
         manifest_path = run_dir / "atlas_manifest.json"
         write_manifest(manifest_path, manifest)
 
-        engine = self._create_engine(checkpoint_dir)
+        engine = self._create_engine(checkpoint_dir, workflow=effective)
         team_result = await self._execute(engine, compiled, resume_from=None)
 
         return self._finalize(
@@ -532,6 +546,8 @@ class AtlasRuntime:
         run_dir = self._runs_root / run_id
         manifest_path = run_dir / "atlas_manifest.json"
         manifest = read_manifest(manifest_path)
+        if manifest.run_id != run_id:
+            raise ManifestMismatch("resume rejected: manifest run_id does not match the session")
         checkpoint_dir = Path(manifest.checkpoint_location)
 
         # Reconstruct the effective workflow exactly as the original run did. The manifest owns
@@ -548,13 +564,28 @@ class AtlasRuntime:
             context_policy=self._config.context.policy,
             renderer_policy=self._config.context.renderer,
             context_transform=self._config.context.transform.name,
+            context_protocol=self._config.context.protocol,
         )
 
-        checkpoint = self._load_checkpoint(checkpoint_dir)
+        unified = self._config.context.protocol == "unified_v1"
+        if unified:
+            checkpoint_path = await asyncio.to_thread(checkpoint_dir.resolve)
+            session_path = await asyncio.to_thread(run_dir.resolve)
+            if checkpoint_path != session_path / "checkpoints":
+                raise ManifestMismatch("resume rejected: unified checkpoint is outside the run")
+        checkpoint = self._load_checkpoint(checkpoint_dir, reject_duplicate_keys=unified)
         completed_before = completed_task_ids(checkpoint, effective)
         inflight_before = task_ids_with_status(checkpoint, effective, "in_progress")
-        rebuilt = rebuild_context_store(checkpoint, effective)
-        rebuilt_block_count = len(rebuilt.all_blocks())
+        unified_rebuild = None
+        rebuilt = None
+        if unified:
+            unified_rebuild = rebuild_unified_context_store(
+                checkpoint, effective, scope=ContextScope(run_id)
+            )
+            rebuilt_block_count = len(unified_rebuild[1])
+        else:
+            rebuilt = rebuild_context_store(checkpoint, effective)
+            rebuilt_block_count = len(rebuilt.all_blocks())
 
         self._begin_session(run_id, run_dir)
         self._recovered_task_ids = completed_before
@@ -567,8 +598,8 @@ class AtlasRuntime:
             providers=providers,
             model=self._config.provider.model,
         )
-        self._install_workflow(effective, compiled)
-        if self._store is not None:
+        self._install_workflow(effective, compiled, unified_rebuild=unified_rebuild)
+        if self._store is not None and rebuilt is not None:
             # The critical ordering: durable outputs exist in Atlas's store before AnyCode
             # resumes the first unfinished task.
             self._store = rebuilt
@@ -576,7 +607,9 @@ class AtlasRuntime:
             # rebuilt one so the resumed render reads the durable blocks.
             self._prompt_builder = self._create_prompt_builder()
 
-        engine = self._create_engine(checkpoint_dir)
+        engine = self._create_engine(
+            checkpoint_dir, workflow=effective, resume_checkpoint=checkpoint
+        )
         team_result = await self._execute(engine, compiled, resume_from=checkpoint.id)
 
         executed = {record.task_id for record in collector.records if record.task_id is not None}
@@ -647,6 +680,8 @@ class AtlasRuntime:
         self,
         effective: AtlasWorkflow,
         compiled: CompiledWorkflow,
+        *,
+        unified_rebuild: tuple[RunScopedContextStore, dict[str, ScopedContextRef]] | None = None,
     ) -> None:
         self._title_to_id = dict(compiled.id_by_title)
         self._id_by_title = dict(compiled.id_by_title)
@@ -659,10 +694,26 @@ class AtlasRuntime:
         }
         self._agents_by_name = {agent.name: agent for agent in effective.agents}
         self._configure_context_mode(self._run_id)
+        self._recovered_context_refs = {}
+        if unified_rebuild is not None:
+            self._unified_store, self._recovered_context_refs = unified_rebuild
         self._prompt_builder = self._create_prompt_builder()
 
-    def _create_prompt_builder(self) -> AtlasTaskPromptBuilder | None:
-        """One shared task-prompt builder for this run, or ``None`` without a context mode."""
+    def _create_prompt_builder(
+        self,
+    ) -> AtlasTaskPromptBuilder | UnifiedTaskPromptBuilder | None:
+        """One task-prompt builder for the selected protocol."""
+
+        if self._unified_store is not None:
+            return UnifiedTaskPromptBuilder(
+                store=self._unified_store,
+                specs_by_title={spec.title: spec for spec in self._effective_specs.values()},
+                system_prompts={
+                    name: agent.system_prompt for name, agent in self._agents_by_name.items()
+                },
+                recovered_task_ids=self._recovered_task_ids,
+                recovered_refs=self._recovered_context_refs,
+            )
 
         if (
             self._store is None
@@ -714,9 +765,16 @@ class AtlasRuntime:
             renderer_policy=self._config.context.renderer,
             context_transform=self._config.context.transform.name,
             checkpoint_location=str(checkpoint_dir),
+            context_protocol=self._config.context.protocol,
         )
 
-    def _create_engine(self, checkpoint_dir: Path) -> AnyCode:
+    def _create_engine(
+        self,
+        checkpoint_dir: Path,
+        *,
+        workflow: AtlasWorkflow,
+        resume_checkpoint: CheckpointData | None = None,
+    ) -> AnyCode:
         options = OrchestratorConfig(
             checkpoint=CheckpointConfig(
                 enabled=True,
@@ -725,12 +783,23 @@ class AtlasRuntime:
             ),
             on_progress=self._on_progress,
         )
-        if self._renderer is None and self._tool_runtime is None:
+        if self._prompt_builder is None and self._tool_runtime is None:
             return self._engine_factory(options)
+        checkpoint_store = (
+            UnifiedCheckpointStore(
+                str(checkpoint_dir),
+                workflow=workflow,
+                scope=ContextScope(self._run_id),
+                resume_checkpoint=resume_checkpoint,
+            )
+            if self._config.context.protocol == "unified_v1"
+            else None
+        )
         return AtlasContextEngine(
             options,
-            prompt_builder=(self._build_atlas_prompt if self._renderer is not None else None),
+            prompt_builder=(self._build_atlas_prompt if self._prompt_builder is not None else None),
             tool_runtime=self._tool_runtime,
+            checkpoint_store=checkpoint_store,
         )
 
     @staticmethod
@@ -771,7 +840,9 @@ class AtlasRuntime:
         recovery: RecoveryMetrics | None,
         persist: bool,
     ) -> AtlasRunResult:
-        checkpoint = self._load_checkpoint(checkpoint_dir)
+        checkpoint = self._load_checkpoint(
+            checkpoint_dir, reject_duplicate_keys=self._config.context.protocol == "unified_v1"
+        )
         tasks = self._normalize_tasks(workflow, checkpoint)
         succeeded = team_result.success and all(task.status == "completed" for task in tasks)
 
@@ -794,6 +865,7 @@ class AtlasRuntime:
 
         transform_config = self._config.context.transform
         placement_config = self._config.placement
+        unified = self._current_unified_builder()
         result = AtlasRunResult(
             run_id=run_id,
             timestamp=started_at,
@@ -815,6 +887,14 @@ class AtlasRuntime:
             context_policy=self._config.context.policy,
             renderer_policy=self._config.context.renderer,
             transform_name=transform_config.name,
+            context_protocol=(
+                "unified_v1"
+                if unified
+                else "legacy"
+                if self._prompt_builder
+                else "upstream_default"
+            ),
+            context_evidence=unified.evidence() if unified else None,
             deduplicated=any(info.deduplicated for info in self._render_info.values()),
             total_transform_latency_ms=total_transform_ms,
             placement_policy=placement_config.policy,
@@ -866,6 +946,7 @@ class AtlasRuntime:
         return result
 
     def _configure_context_mode(self, run_id: str) -> None:
+        self._unified_store = None
         if self._config.context.prompt_layout != "legacy":
             # This entry point composes the prompt builder without a layout, so it can only ever
             # render legacy bytes. Saying so is the difference between "unsupported" and "silently
@@ -875,7 +956,13 @@ class AtlasRuntime:
                 f"resolved {self._config.context.prompt_layout!r}, which is supported on the "
                 "coding-evaluation path only"
             )
-        if self._config.context.policy == "task_scoped":
+        if self._config.context.protocol == "unified_v1":
+            self._unified_store = RunScopedContextStore(ContextScope(run_id))
+            self._store = None
+            self._selector = None
+            self._renderer = None
+            self._transform = None
+        elif self._config.context.policy == "task_scoped":
             self._store = InMemoryContextStore()
             self._selector = TaskScopedSelector()
             self._renderer = (
@@ -930,6 +1017,10 @@ class AtlasRuntime:
             )
         return prompt
 
+    def _current_unified_builder(self) -> UnifiedTaskPromptBuilder | None:
+        builder = self._prompt_builder
+        return builder if isinstance(builder, UnifiedTaskPromptBuilder) else None
+
     def _register_providers(
         self,
         workflow: AtlasWorkflow,
@@ -952,7 +1043,10 @@ class AtlasRuntime:
                 _handler: Callable[[InferenceObservation], None] = handler,
                 **_: Any,
             ) -> LLMAdapter:
-                return self._adapter_factory(_agent_name, _handler)
+                adapter = self._adapter_factory(_agent_name, _handler)
+                if self._config.context.protocol == "unified_v1":
+                    return ContextObservedAdapter(adapter, self._current_unified_builder)
+                return adapter
 
             register_provider_factory(provider_name, factory)
             providers[agent.name] = provider_name
@@ -986,6 +1080,7 @@ class AtlasRuntime:
                 cache_miss_tokens=usage.cache_miss_tokens,
                 cache_hit_ratio=usage.cache_hit_ratio,
                 latency_ms=usage.latency_ms,
+                reported_usage=observation.reported_usage,
                 scheduler_policy=SCHEDULER_POLICY,
                 context_policy=context_policy,
                 renderer_policy=renderer_policy,
@@ -1071,7 +1166,9 @@ class AtlasRuntime:
         return results
 
     @staticmethod
-    def _load_checkpoint(checkpoint_dir: Path) -> CheckpointData:
+    def _load_checkpoint(
+        checkpoint_dir: Path, *, reject_duplicate_keys: bool = False
+    ) -> CheckpointData:
         """Load the most advanced checkpoint written for this run.
 
         Filenames and ids embed only a millisecond timestamp, so same-tick checkpoints can sort
@@ -1086,7 +1183,21 @@ class AtlasRuntime:
             raise RuntimeError(f"no upstream checkpoint written under {checkpoint_dir}")
         candidates = []
         for path in files:
-            checkpoint = CheckpointData.model_validate_json(path.read_text(encoding="utf-8"))
+            try:
+                raw = path.read_text(encoding="utf-8")
+                if reject_duplicate_keys:
+                    # Check keys before materializing objects. Pydantic validates the same text.
+                    json.loads(
+                        raw, object_pairs_hook=_reject_duplicate_checkpoint_keys, parse_int=str
+                    )
+                checkpoint = CheckpointData.model_validate_json(raw)
+            except (ValidationError, UnicodeDecodeError, json.JSONDecodeError, RecursionError):
+                if reject_duplicate_keys:
+                    raise ContextCorrupt(
+                        "checkpoint context identity cannot be verified "
+                        "from invalid checkpoint data"
+                    ) from None
+                raise
             completed = sum(1 for task in checkpoint.tasks if task.status == "completed")
             candidates.append((checkpoint, completed, path.stat().st_mtime_ns))
         checkpoint, _, _ = max(
@@ -1102,9 +1213,20 @@ class AtlasRuntime:
         return checkpoint
 
 
+def _reject_duplicate_checkpoint_keys(pairs: list[tuple[str, Any]]) -> None:
+    keys: set[str] = set()
+    for key, _ in pairs:
+        if key in keys:
+            raise ContextCorrupt(
+                "checkpoint context identity cannot be verified from duplicate JSON keys"
+            )
+        keys.add(key)
+
+
 def _validate_runtime_config(config: AtlasConfig) -> None:
     """Reject configurations whose labels the runtime cannot honestly report."""
 
+    config.context.validate_protocol()
     if config.scheduler.policy != SCHEDULER_POLICY:
         raise ValueError(
             "AtlasOS supports only scheduler_policy='upstream_default' until Stage 4; "

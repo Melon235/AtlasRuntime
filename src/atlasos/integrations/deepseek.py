@@ -33,7 +33,7 @@ from anycode.types import (
 )
 
 from atlasos.metrics.fingerprint import full_prompt_hash, stable_prefix_hash
-from atlasos.metrics.models import InferenceObservation, InferenceUsage
+from atlasos.metrics.models import InferenceObservation, InferenceUsage, ReportedTokenUsage
 
 
 class UsageParseError(ValueError):
@@ -116,8 +116,9 @@ class _ClientRetryOptions(TypedDict, total=False):
 def measure_request_context(messages: list[LLMMessage], options: LLMChatOptions) -> dict[str, Any]:
     """Measure the mapped provider context, before HTTP encoding and without storing its text."""
     tools = [map_tool_def(tool) for tool in (options.tools or ())]
+    mapped = map_messages(messages, options.system_prompt)
     payload = json.dumps(
-        {"messages": map_messages(messages, options.system_prompt), "tools": tools},
+        {"messages": mapped, "tools": tools},
         ensure_ascii=False,
         separators=(",", ":"),
     ).encode("utf-8")
@@ -125,6 +126,19 @@ def measure_request_context(messages: list[LLMMessage], options: LLMChatOptions)
         "mapped_context_json_bytes": len(payload),
         "mapped_context_sha256": hashlib.sha256(payload).hexdigest(),
         "stable_prefix_sha256": stable_prefix_hash(options.system_prompt, options.tools),
+        "message_order": [
+            {
+                "role": message["role"],
+                "json_bytes": len(json.dumps(message, ensure_ascii=False).encode("utf-8")),
+            }
+            for message in mapped
+        ],
+        "tool_order": [tool["function"]["name"] for tool in tools],
+        "generation": {
+            "model": options.model,
+            "temperature": options.temperature,
+            "max_tokens": options.max_tokens,
+        },
     }
 
 
@@ -150,6 +164,22 @@ def _usage_mapping(usage: Any) -> Mapping[str, Any] | None:
     return None
 
 
+def _reported_usage(
+    mapping: Mapping[str, Any] | None, normalized: InferenceUsage
+) -> ReportedTokenUsage | None:
+    if mapping is None:
+        return None
+    prompt, completion = (mapping.get(key) for key in ("prompt_tokens", "completion_tokens"))
+    prompt = prompt if type(prompt) is int and prompt >= 0 else None
+    completion = completion if type(completion) is int and completion >= 0 else None
+    return ReportedTokenUsage(
+        prompt_tokens=prompt,
+        completion_tokens=completion,
+        cache_hit_tokens=normalized.cache_hit_tokens,
+        cache_miss_tokens=normalized.cache_miss_tokens,
+    )
+
+
 def _to_token_usage(usage: InferenceUsage) -> TokenUsage:
     """Map normalized usage onto AnyCode's token model.
 
@@ -169,6 +199,37 @@ def _to_token_usage(usage: InferenceUsage) -> TokenUsage:
     return TokenUsage(input_tokens=usage.prompt_tokens, output_tokens=usage.completion_tokens)
 
 
+def transport_metadata(payload: Mapping[str, Any]) -> dict[str, Any]:
+    """Measure the SDK create() kwargs. Neither credentials nor content is retained."""
+
+    def encode(value: Any) -> bytes:
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+    body = encode(payload)
+    response = payload.get("response_format")
+    tools = payload.get("tools", [])
+    return {
+        "schema": "deepseek-sdk-input-v1",
+        "request_bytes": len(body),
+        "request_sha256": hashlib.sha256(body).hexdigest(),
+        "message_order": [
+            {"role": message["role"], "bytes": len(encode(message))}
+            for message in payload.get("messages", ())
+        ],
+        "tool_order": [tool["function"]["name"] for tool in tools],
+        "tool_bytes": len(encode(tools)),
+        "tool_sha256": hashlib.sha256(encode(tools)).hexdigest(),
+        "response_format": response.get("type") if isinstance(response, dict) else None,
+        "response_format_sha256": hashlib.sha256(encode(response)).hexdigest()
+        if response
+        else None,
+        "requested_model": payload.get("model"),
+        "max_tokens": payload.get("max_tokens", payload.get("max_completion_tokens")),
+        "temperature": payload.get("temperature"),
+        "thinking": (payload.get("extra_body") or {}).get("thinking", {}).get("type"),
+    }
+
+
 class DeepSeekAdapter:
     """Minimal DeepSeek adapter over the OpenAI-compatible chat API.
 
@@ -183,11 +244,13 @@ class DeepSeekAdapter:
         client: Any,
         model: str = DEFAULT_MODEL,
         on_call: Callable[[InferenceObservation], None] | None = None,
+        on_transport: Callable[[dict[str, Any]], None] | None = None,
         require_reported_usage: bool = False,
     ) -> None:
         self._client = client
         self._model = model
         self._on_call = on_call
+        self._on_transport = on_transport
         self._require_reported_usage = require_reported_usage
 
     @property
@@ -200,6 +263,7 @@ class DeepSeekAdapter:
         env: Mapping[str, str] | None = None,
         *,
         on_call: Callable[[InferenceObservation], None] | None = None,
+        on_transport: Callable[[dict[str, Any]], None] | None = None,
         max_retries: int | None = None,
         model: str | None = None,
         require_reported_usage: bool = False,
@@ -227,6 +291,7 @@ class DeepSeekAdapter:
             client=client,
             model=model or values.get("DEEPSEEK_MODEL", DEFAULT_MODEL),
             on_call=on_call,
+            on_transport=on_transport,
             require_reported_usage=require_reported_usage,
         )
 
@@ -254,13 +319,35 @@ class DeepSeekAdapter:
         if response_format:
             kwargs["response_format"] = response_format
 
+        if self._on_transport is not None:
+            self._on_transport({"transport": transport_metadata(kwargs)})
         completion = await self._client.chat.completions.create(**kwargs)
         latency_ms = (time.perf_counter() - started) * 1000.0
 
         content, stop_reason, fallback = parse_chat_response(completion)
         raw_usage = getattr(completion, "usage", None)
+        mapping = _usage_mapping(raw_usage)
+        if self._on_transport is not None:
+            raw_fields = {
+                key: value
+                for key in (
+                    "prompt_tokens",
+                    "completion_tokens",
+                    "prompt_cache_hit_tokens",
+                    "prompt_cache_miss_tokens",
+                )
+                if type(value := (mapping or {}).get(key)) is int and value >= 0
+            }
+            self._on_transport(
+                {
+                    "raw_usage": raw_fields,
+                    "provider_finish_reasons": [
+                        getattr(choice, "finish_reason", None)
+                        for choice in getattr(completion, "choices", ())
+                    ],
+                }
+            )
         if self._require_reported_usage:
-            mapping = _usage_mapping(raw_usage)
             if mapping is None or mapping.get("completion_tokens") is None:
                 raise UsageParseError("provider did not report complete token usage")
             usage = parse_usage(mapping, latency_ms=latency_ms)
@@ -271,11 +358,12 @@ class DeepSeekAdapter:
             ):
                 raise UsageParseError("provider cache counters do not reconcile with prompt usage")
         else:
-            usage = self._normalize_usage(raw_usage, latency_ms, fallback)
+            usage = self._normalize_usage(mapping, latency_ms, fallback)
         if self._on_call is not None:
             self._on_call(
                 InferenceObservation(
                     usage=usage,
+                    reported_usage=_reported_usage(mapping, usage),
                     stable_prefix_hash=stable_prefix_hash(options.system_prompt, options.tools),
                     full_prompt_hash=full_prompt_hash(
                         options.system_prompt, messages, options.tools
@@ -316,8 +404,9 @@ class DeepSeekAdapter:
         return _generate()
 
     @staticmethod
-    def _normalize_usage(usage: Any, latency_ms: float, fallback: TokenUsage) -> InferenceUsage:
-        mapping = _usage_mapping(usage)
+    def _normalize_usage(
+        mapping: Mapping[str, Any] | None, latency_ms: float, fallback: TokenUsage
+    ) -> InferenceUsage:
         if mapping is not None:
             try:
                 return parse_usage(mapping, latency_ms=latency_ms)

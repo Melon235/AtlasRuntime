@@ -97,14 +97,23 @@ class DelegatedResultIndex:
         worker_id: str,
         key: str,
     ) -> None:
-        self._records[ref_id] = {
+        record = {
             "parent_task_id": parent_task_id,
             "parent_agent": parent_agent,
             "worker_id": worker_id,
             "key": key,
             "run_id": self.run_id,
         }
-        self._persist()
+        previous = self._records.get(ref_id)
+        self._records[ref_id] = record
+        try:
+            self._persist()
+        except OSError:
+            if previous is None:
+                del self._records[ref_id]
+            else:
+                self._records[ref_id] = previous
+            raise
 
     def lookup(self, ref_id: str) -> dict[str, Any] | None:
         record = self._records.get(ref_id)
@@ -130,11 +139,15 @@ class DelegatedResultReader:
         index: DelegatedResultIndex,
         parent_task_id: str,
         parent_agent: str,
+        require_run_binding: bool = False,
     ) -> None:
         self.store = store
         self.index = index
         self.parent_task_id = parent_task_id
         self.parent_agent = parent_agent
+        self.require_run_binding = require_run_binding
+        if require_run_binding and store.run_id != index.run_id:
+            raise ValueError("delegated handoff store and index must belong to the same run")
         self.read_calls = 0
         self.read_success = 0
         self.read_denied = 0
@@ -146,11 +159,18 @@ class DelegatedResultReader:
             return "caller is not the delegation authority"
         if caller.task_id != self.parent_task_id:
             return f"caller task {caller.task_id!r} is not the delegation root"
+        if self.require_run_binding and caller.root != self.index.run_id:
+            return "caller does not belong to this delegation run"
         record = self.index.lookup(ref_id)
         if record is None:
             return f"no delegated child of this run produced {ref_id}"
         if record.get("parent_task_id") != self.parent_task_id:
             return f"{ref_id} was not produced by a child of this task"
+        if self.require_run_binding and (
+            record.get("run_id") != self.index.run_id
+            or record.get("parent_agent") != self.parent_agent
+        ):
+            return "handoff identity does not match this delegation parent and run"
         return None
 
     async def read(self, validated: HandoffReadInput, context: Any) -> ToolResult:
@@ -163,14 +183,27 @@ class DelegatedResultReader:
         if not self.store.is_ref_id(validated.ref_id):
             self.read_denied += 1
             return _error(f"delegate_read_denied: {validated.ref_id!r} is not a valid reference")
+        expected_producer = None
+        if self.require_run_binding:
+            record = self.index.lookup(validated.ref_id)
+            worker_id = record.get("worker_id") if record is not None else None
+            if not isinstance(worker_id, str) or not worker_id:
+                self.read_denied += 1
+                return _error("delegate_read_integrity: handoff has no trusted producer")
+            expected_producer = f"delegate:{worker_id}"
         try:
-            ref, content = self.store.load(validated.ref_id)
+            ref, content = self.store.load(
+                validated.ref_id, expected_producer_key=expected_producer
+            )
         except HandoffNotFound as error:
             self.read_denied += 1
             return _error(f"delegate_ref_not_found: {error}")
         except HandoffIntegrityError as error:
             self.read_denied += 1
             return _error(f"delegate_read_integrity: {error}")
+        except (OSError, ValueError, KeyError):
+            self.read_denied += 1
+            return _error("delegate_read_integrity: handoff could not be decoded or verified")
         total = len(content)
         if validated.offset > total:
             self.read_denied += 1

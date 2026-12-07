@@ -262,6 +262,7 @@ class GoalSandbox:
         task_id: str,
         context: ExecutionContext,
         worker_id: str,
+        _pinned_source: bool = False,
     ) -> ProjectSandboxBinding:
         """Create the binding and prove the two isolation properties before any tool runs."""
 
@@ -291,13 +292,15 @@ class GoalSandbox:
             max_bundle_bytes=project.max_bundle_bytes,
             workspace_root=project.workspace_root,
         )
-        try:
-            provisioner.inspect(self.options.source_repo)
-        except Exception as error:  # noqa: BLE001 - classified as a configuration failure
-            raise GoalSandboxError(
-                f"source repository {self.options.source_repo} cannot be provisioned: "
-                f"{safe_exception_message(error)}"
-            ) from error
+        if not _pinned_source:
+            try:
+                source = provisioner.inspect(self.options.source_repo)
+                source.bundle_path.unlink(missing_ok=True)
+            except Exception as error:  # noqa: BLE001 - classified as a configuration failure
+                raise GoalSandboxError(
+                    f"source repository {self.options.source_repo} cannot be provisioned: "
+                    f"{safe_exception_message(error)}"
+                ) from error
 
         manager = ProjectSandboxManager(
             provider,
@@ -307,12 +310,18 @@ class GoalSandbox:
             trajectory_recorder=self.recorder,
         )
         self._manager = manager
-        binding = await manager.ensure_binding(
-            task_id=task_id,
-            source_repo=str(self.options.source_repo),
-            context=context,
-            worker_id=worker_id,
-        )
+        try:
+            binding = await manager.ensure_binding(
+                task_id=task_id,
+                source_repo=str(self.options.source_repo),
+                context=context,
+                worker_id=worker_id,
+            )
+        except BaseException:
+            if _pinned_source:
+                self.evidence.created = manager.create_count > 0
+                self.evidence.destroyed = manager.destroyed_count > 0
+            raise
         self._binding = binding
         self.evidence.created = manager.create_count > 0
         self.evidence.binding_id = binding.binding_id

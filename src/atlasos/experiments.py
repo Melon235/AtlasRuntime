@@ -113,6 +113,9 @@ def semantic_config_hash(config: AtlasConfig) -> str:
             "policy": config.context.policy,
             "renderer": config.context.renderer,
             "transform": config.context.transform.name,
+            **(
+                {"protocol": config.context.protocol} if config.context.protocol != "legacy" else {}
+            ),
         },
         "scheduler": config.scheduler.policy,
         "tools": {

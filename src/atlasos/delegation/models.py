@@ -16,9 +16,11 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
+
+from atlasos.context.models import ContextScope, ScopedContextRef
 
 #: Frozen router vocabulary reused verbatim, so a decision can be compared with R0.1.0 output.
 REASON_NESTED_DELEGATION = "NESTED_DELEGATION"
@@ -38,7 +40,7 @@ MAX_TOOL_RESULT_CHARS = 8_000
 _TASK_KEY = r"^[a-z0-9][a-z0-9_-]{0,47}$"
 
 
-class DelegatedTaskSpec(BaseModel):
+class _DelegatedTaskFields(BaseModel):
     """One candidate subtask proposed by the Main. Untrusted; nothing here is a grant."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -61,6 +63,27 @@ class DelegatedTaskSpec(BaseModel):
         if not value.strip():
             raise ValueError("objective must contain text")
         return value
+
+
+def _exact_context_ref(value: object) -> ScopedContextRef:
+    if type(value) is ScopedContextRef:
+        return value
+    if not isinstance(value, dict) or value.keys() != {"block_id", "version", "scope", "digest"}:
+        raise ValueError("context_refs require the exact disclosed reference fields")
+    scope = value["scope"]
+    if not isinstance(scope, dict) or scope.keys() != {"run_id"}:
+        raise ValueError("context_refs require a run scope")
+    return ScopedContextRef(
+        value["block_id"], value["version"], ContextScope(scope["run_id"]), value["digest"]
+    )
+
+
+class DelegatedTaskSpec(_DelegatedTaskFields):
+    """One untrusted candidate subtask and its explicit context selections."""
+
+    context_refs: tuple[Annotated[ScopedContextRef, BeforeValidator(_exact_context_ref)], ...] = (
+        Field(default=(), max_length=16)
+    )
 
 
 class DelegateTasksInput(BaseModel):
@@ -116,6 +139,7 @@ class DelegationDecision(BaseModel):
     #: ``decision_to_dict`` of the frozen router when it was consulted; ``None`` when a stage-M
     #: guard refused the plan before the router could speak.
     frozen_decision: dict[str, object] | None = None
+    routing_evidence: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
 
     @property
     def admitted(self) -> bool:

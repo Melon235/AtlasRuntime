@@ -1,4 +1,4 @@
-"""Deterministic local FakeSandboxProvider for M5 verification."""
+"""Offline product test support extracted from the archived development tests."""
 
 from __future__ import annotations
 

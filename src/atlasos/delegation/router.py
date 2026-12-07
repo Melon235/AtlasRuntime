@@ -81,6 +81,7 @@ class DelegationPlanContext:
     #: ``profile_id -> paths the Host has granted to a child of that profile``.
     granted_write_paths: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     workspace_root: str = ""
+    independent_consumption_keys: frozenset[str] = frozenset()
 
 
 class DelegationRouter:
@@ -292,15 +293,21 @@ class DelegationRouter:
                     evidence_id=f"ev-context-{spec.key}",
                     kind=EvidenceKind.CONTEXT,
                     subject_task_ids=(spec.key,),
-                    value="assignment",
+                    value=(
+                        "host_independent_consumption"
+                        if spec.key in context.independent_consumption_keys
+                        else "assignment"
+                    ),
                     source_kind=SourceKind.TRUSTED_METADATA,
-                    source_locator="delegation:runtime-assignment",
-                    # A child sees only its objective and the background the Main supplied. With no
-                    # background, gate 5 refuses: the runtime will not invent the missing context
-                    # by projecting the Main history into the child.
+                    source_locator=(
+                        "delegation:verified-predecessor-metadata"
+                        if spec.key in context.independent_consumption_keys
+                        else "delegation:runtime-assignment"
+                    ),
                     status=(
                         EvidenceStatus.PROVEN
-                        if spec.background is not None and spec.background.strip()
+                        if spec.key in context.independent_consumption_keys
+                        or (spec.background is not None and spec.background.strip())
                         else EvidenceStatus.UNKNOWN
                     ),
                 )

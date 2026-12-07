@@ -49,7 +49,7 @@ Each entry states whether the dependency is a **runtime dependency**, an **optio
 - Class: optional extra (`contextpilot`), **off by default**
 - Reused: context block deduplication, wrapped behind `context/transform.py` so it can be toggled.
   Its algorithms are neither reimplemented nor vendored. The evaluation did not show a cache-miss
-  benefit (see `docs/evaluation-summary.md` §7).
+  benefit (see `docs/evaluation.md`; detailed records are archived).
 
 ## Inspect AI
 
@@ -58,8 +58,8 @@ Each entry states whether the dependency is a **runtime dependency**, an **optio
 - Pinned version: `>=0.3.287` (resolved `0.3.292`)
 - License: MIT
 - Class: optional extra (`evaluation`), evaluation only
-- Reused: the external evaluation harness behind `experiments/evaluation/inspect_adapter.py`. It is
-  not a runtime dependency.
+- Reused: the external evaluation harness in the archived research branch. Its adapter is not shipped
+  on the current product main and it is not a runtime dependency.
 
 ## DeepSeek API
 
@@ -74,10 +74,12 @@ Each entry states whether the dependency is a **runtime dependency**, an **optio
 `pydantic` (MIT), `python-dotenv` (BSD-3-Clause), `pyyaml` (MIT), plus `typer`, `rich`, `fastapi`,
 `uvicorn` and `httpx` for the optional `app` extra. None of them are modified.
 
-## Development-only tooling
+## Local MCP and application packages
 
-DeepSeek Harness is used to implement and review this repository. It is not a runtime dependency and
-is not shipped.
+`mcp` 1.30.0 (MIT) provides the local stdio SDK. FastAPI (MIT), uvicorn (BSD-3-Clause)
+and httpx (BSD-3-Clause) are unmodified dependencies. The exact resolved distribution
+versions and platform dependencies are recorded in `uv.lock`; optional extras are not enabled by default.
+Installed distribution metadata and license files remain the authority for each dependency.
 
 ## License of this project
 

@@ -131,9 +131,7 @@ def build_card(
         sorted(
             name
             for name in surface
-            if name not in allowed
-            and name not in unavailable
-            and name != profile.profile_id
+            if name not in allowed and name not in unavailable and name != profile.profile_id
         )
     )
     effective_turns = min(profile.max_turns, child_max_turns)

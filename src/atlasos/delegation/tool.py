@@ -18,6 +18,7 @@ from typing import Any
 
 from anycode.types import ToolDefinition, ToolResult
 
+from atlasos.delegation import legacy_schema
 from atlasos.delegation.models import (
     REASON_RUNTIME_UNAVAILABLE,
     DelegateTasksInput,
@@ -39,14 +40,28 @@ DEFAULT_DESCRIPTION = (
     "is one parallel wave, and a declared dependency is refused rather than silently unmet."
 )
 
+DYNAMIC_CONTEXT_DESCRIPTION = (
+    "Delegate independent subtasks to isolated subworkers. Supply an objective and background for "
+    "each subtask. To share additional context, copy exact refs into its context_refs from the "
+    "Host's context catalog or a previous delegate_tasks result's context entry. Only the selected "
+    "refs reach that subworker. Main history and unselected results stay private. The Host decides "
+    "admission, context access and write scope. Subworkers cannot delegate. A batch is one wave "
+    "and must not specify depends_on. Each child returns a bounded summary and, when available, "
+    "a ref_id for the parent to page through with delegate.read. A context preparation failure "
+    "starts no subworkers in that batch."
+)
+
 
 class DelegateTasksTool:
     """Late-bound ``delegate_tasks`` definition."""
 
-    def __init__(self, *, description: str = DEFAULT_DESCRIPTION) -> None:
+    def __init__(
+        self, *, description: str = DEFAULT_DESCRIPTION, unified_context: bool = False
+    ) -> None:
         self._service: Any | None = None
         self._disabled_reason: str | None = None
         self._description = description
+        self._unified_context = unified_context
 
     def bind(self, service: Any) -> None:
         self._service = service
@@ -60,7 +75,9 @@ class DelegateTasksTool:
         return self._service is not None
 
     def definition(self) -> ToolDefinition:
-        async def execute(validated: DelegateTasksInput, context: Any) -> ToolResult:
+        async def execute(
+            validated: DelegateTasksInput | legacy_schema.DelegateTasksInput, context: Any
+        ) -> ToolResult:
             if self._service is None:
                 return ToolResult(
                     data=json.dumps(
@@ -74,12 +91,19 @@ class DelegateTasksTool:
                     ),
                     is_error=True,
                 )
-            return await self._service.delegate(validated, context)
+            request = (
+                validated
+                if isinstance(validated, DelegateTasksInput)
+                else DelegateTasksInput.model_validate(validated.model_dump())
+            )
+            return await self._service.delegate(request, context)
 
         return ToolDefinition(
             name=STAGE_M_DELEGATE_TOOL,
             description=self._description,
-            input_model=DelegateTasksInput,
+            input_model=(
+                DelegateTasksInput if self._unified_context else legacy_schema.DelegateTasksInput
+            ),
             execute=execute,
             side_effecting=False,
             idempotency_key_field=None,

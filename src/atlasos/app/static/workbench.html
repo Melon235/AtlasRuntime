@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AtlasRuntime · 运行工作台</title>
+  <link rel="stylesheet" href="/workbench/assets/workbench.css">
+  <link rel="stylesheet" href="/workbench/assets/observability.css">
+  <script defer src="/workbench/assets/workbench-state.js"></script>
+  <script defer src="/workbench/assets/workbench-i18n.js"></script>
+  <script defer src="/workbench/assets/product-ui.js"></script>
+  <script defer src="/workbench/assets/workbench.js"></script>
+  <script defer src="/workbench/assets/tool-governance.js"></script>
+  <script defer src="/workbench/assets/observability.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#execution" data-i18n="Skip to execution">跳至执行视图</a>
+  <header class="brand">
+    <div class="brand-name"><strong>AtlasRuntime</strong><span class="product" data-i18n="Workbench">工作台</span></div>
+    <div class="brand-actions">
+      <label class="language"><span data-i18n="Language">界面语言</span>
+        <select id="language">
+          <option value="zh-CN" lang="zh-CN">简体中文</option>
+          <option value="en-US" lang="en-US">English</option>
+        </select>
+      </label>
+      <button class="primary" id="new-run" data-i18n="New run">新建运行</button>
+    </div>
+  </header>
+  <nav id="product-nav" class="product-nav" aria-label="Workbench views">
+    <button data-view="overview" aria-current="page">Overview</button>
+    <button data-view="trace">Trace</button>
+    <button data-view="context">Context</button>
+    <button data-view="guide">Mode Guide</button>
+    <button data-view="tools">Tools &amp; Approvals</button>
+  </nav>
+  <section id="observability" hidden aria-label="Agent observability">
+    <div class="obs-heading"><div><span class="eyebrow">ATLASRUNTIME / OBSERVABILITY</span><h1 id="obs-title">Agent Trace Analyzer</h1></div><span id="obs-connection" role="status">只读</span></div>
+    <div id="obs-picker"><label>Run <select id="obs-run"><option value="">选择运行…</option></select></label><button id="obs-refresh">刷新运行</button><label>Node <select id="obs-node"><option value="">全部节点</option></select></label><label>Request <select id="obs-request"><option value="">全部请求</option></select></label></div>
+    <p id="obs-error" role="alert" hidden></p>
+    <div id="obs-content" aria-live="polite"></div>
+  </section>
+  <main id="wb-overview">
+    <section id="product-start" class="product-start"></section>
+    <div class="runbar" id="runbar">
+      <div id="run-heading"></div>
+      <div class="toolbar">
+        <span role="status" id="connection">正在加载运行</span>
+        <button id="live" type="button" data-i18n="Live">实时</button>
+        <button id="replay" type="button" data-i18n="Replay">回放</button>
+        <button id="cancel" type="button" data-i18n="Request cancel" hidden>请求取消</button>
+      </div>
+    </div>
+    <div class="workspace">
+      <aside class="history" aria-labelledby="history-title">
+        <div class="section-header"><h2 id="history-title" data-i18n="Run history">运行历史</h2><span id="run-count" class="muted"></span></div>
+        <label class="small"><span data-i18n="Runtime status">运行状态</span>
+          <select id="history-filter">
+            <option value="" data-i18n="All runs">全部运行</option>
+            <option value="completed" data-i18n-value="completed">已完成</option>
+            <option value="failed" data-i18n-value="failed">失败</option>
+            <option value="cancelled" data-i18n-value="cancelled">已取消</option>
+            <option value="unknown" data-i18n-value="unknown">未知</option>
+          </select>
+        </label>
+        <nav id="history" aria-label="运行记录" data-i18n-aria="Recorded runs"></nav>
+        <button id="more-runs" type="button" data-i18n="Load more runs" hidden>加载更多运行</button>
+        <button id="reload-history" type="button" data-i18n="Reload history" hidden>重载历史</button>
+      </aside>
+      <section class="center" id="execution" tabindex="-1" aria-label="运行编排" data-i18n-aria="Run orchestration">
+        <div id="notice" role="status" hidden></div>
+        <div id="orchestration"></div>
+        <section class="timeline" aria-labelledby="timeline-title">
+          <div class="section-header">
+            <h2 id="timeline-title" data-i18n="Event timeline">事件时间线</h2>
+            <label class="small"><span data-i18n="Source">来源</span> <select id="event-filter"></select></label>
+          </div>
+          <div id="transport" class="transport" hidden>
+            <button id="play" data-i18n="Play">播放</button>
+            <button id="pause" data-i18n="Pause">暂停</button>
+            <button id="step" data-i18n="Step">单步</button>
+            <label for="seek" data-i18n="Sequence">事件序号</label><input id="seek" type="range" min="0" value="0">
+            <output id="position" for="seek"></output>
+          </div>
+          <ol id="events"></ol>
+        </section>
+      </section>
+      <aside class="inspector" aria-labelledby="inspector-title">
+        <h2 id="inspector-title" data-i18n="Inspector">检查器</h2>
+        <div id="tabs" role="group" aria-label="证据面板" data-i18n-aria="Inspector panels" class="tab-list"></div>
+        <div id="inspection"></div>
+      </aside>
+    </div>
+  </main>
+  <dialog id="submission" aria-labelledby="submission-title">
+    <form id="run-form">
+      <div class="section-header">
+        <h2 id="submission-title" data-i18n="New run">新建运行</h2><button type="button" id="close-form" data-i18n="Close">关闭</button>
+      </div>
+      <label class="language"><span data-i18n="Language">界面语言</span>
+        <select id="form-language">
+          <option value="zh-CN" lang="zh-CN">简体中文</option>
+          <option value="en-US" lang="en-US">English</option>
+        </select>
+      </label>
+      <label><span data-i18n="Goal">任务目标</span><textarea name="goal" required maxlength="8000" rows="3" autofocus></textarea></label>
+      <label><span data-i18n="Mode">编排模式</span><select name="mode">
+        <option value="static_dag" data-i18n="Static DAG">静态 DAG</option>
+        <option value="planned_dag" data-i18n="Planned DAG">规划 DAG</option>
+        <option value="main_direct" data-i18n="Main-driven Direct">Main 驱动 · 直接执行</option>
+        <option value="main_dynamic" data-i18n="Main-driven Dynamic">Main 驱动 · 动态委派</option>
+      </select></label>
+      <label><span data-i18n="Task type">任务类型</span><select name="task_type"></select></label>
+      <div id="submit-options"></div>
+      <div id="form-error" role="alert"></div>
+      <button class="primary" type="submit" data-i18n="Start run">启动运行</button>
+    </form>
+  </dialog>
+</body>
+</html>

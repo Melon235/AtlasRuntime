@@ -138,6 +138,11 @@ class RequestRecord:
     usage_reported: bool = False
     usage: dict[str, Any] | None = None
     context_input: dict[str, Any] | None = None
+    request_metadata: dict[str, Any] | None = None
+    finish_reason: str | None = None
+    transport: dict[str, Any] | None = None
+    raw_usage: dict[str, int] | None = None
+    provider_finish_reasons: list[str | None] | None = None
     provider_usage: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
@@ -158,9 +163,31 @@ class RequestRecord:
             "provider_error_code": self.provider_error_code,
             "message": self.message,
             "partial_response": self.partial_response,
+            "finish_reason": self.finish_reason,
+            **(
+                {
+                    "transport": self.transport,
+                    "raw_usage": self.raw_usage or None,
+                    "provider_finish_reasons": self.provider_finish_reasons,
+                    "raw_usage_state": (
+                        "complete"
+                        if self.raw_usage and len(self.raw_usage) == 4
+                        else "partial"
+                        if self.raw_usage
+                        else "unknown"
+                    ),
+                }
+                if self.transport is not None
+                else {}
+            ),
             "usage_reported": self.usage_reported,
             "usage": self.usage,
             **({"context_input": self.context_input} if self.context_input is not None else {}),
+            **(
+                {"request_metadata": self.request_metadata}
+                if self.request_metadata is not None
+                else {}
+            ),
             **({"provider_usage": self.provider_usage} if self.provider_usage is not None else {}),
         }
 
@@ -199,14 +226,40 @@ class RequestJournal:
         *,
         returned_model: str | None = None,
         usage: Any = None,
+        finish_reason: str | None = None,
     ) -> None:
-        payload = _usage_payload(usage)
+        # At an observed SDK boundary an absent raw usage object is authoritative. The
+        # upstream adapter still needs a TokenUsage for compatibility, even on that path.
+        payload = (
+            dict(record.raw_usage) or None
+            if record.raw_usage is not None
+            else None
+            if record.transport is not None
+            else _usage_payload(usage)
+        )
         record.status = COMPLETED
         record.finished_at = _stamp()
         record.returned_model = returned_model if isinstance(returned_model, str) else None
         record.usage = payload
+        record.finish_reason = finish_reason
         record.usage_reported = payload is not None
         self._open.pop(record.request_id, None)
+
+    def observe_transport(self, task_id: str | None, event: Mapping[str, Any]) -> None:
+        """Attach SDK evidence only to the uniquely active request of that task."""
+        active = [
+            record
+            for record in self._open.values()
+            if record.request_metadata is not None and record.request_metadata["task_id"] == task_id
+        ]
+        if len(active) != 1:
+            return
+        record = active[0]
+        if "transport" in event:
+            record.transport = event["transport"]
+        if "raw_usage" in event:
+            record.raw_usage = event["raw_usage"]
+            record.provider_finish_reasons = event["provider_finish_reasons"]
 
     def observe_direct_provider_usage(self, usage: Mapping[str, Any]) -> None:
         """Bind raw provider metrics to the sole active request in the Direct experiment."""
@@ -305,11 +358,13 @@ class JournaledAdapter:
         *,
         agent: str | None = None,
         measure_context: Callable[[list[Any], Any], dict[str, Any]] | None = None,
+        measure_request: Callable[[list[Any], Any], dict[str, Any]] | None = None,
     ) -> None:
         self._inner = inner
         self._journal = journal
         self._agent = agent
         self._measure_context = measure_context
+        self._measure_request = measure_request
 
     @property
     def name(self) -> str:
@@ -331,6 +386,8 @@ class JournaledAdapter:
         try:
             if self._measure_context is not None:
                 record.context_input = self._measure_context(messages, options)
+            if self._measure_request is not None:
+                record.request_metadata = self._measure_request(messages, options)
             response = await self._inner.chat(messages, options, **kwargs)
         except asyncio.CancelledError:
             self._journal.cancel(record)
@@ -342,6 +399,7 @@ class JournaledAdapter:
             record,
             returned_model=getattr(response, "model", None),
             usage=getattr(response, "usage", None),
+            finish_reason=getattr(response, "stop_reason", None),
         )
         return response
 
@@ -355,6 +413,8 @@ class JournaledAdapter:
             try:
                 if self._measure_context is not None:
                     record.context_input = self._measure_context(messages, options)
+                if self._measure_request is not None:
+                    record.request_metadata = self._measure_request(messages, options)
                 async for event in self._inner.stream(messages, options):
                     event_type = getattr(event, "type", None)
                     data = getattr(event, "data", None)
@@ -374,6 +434,7 @@ class JournaledAdapter:
                             record,
                             returned_model=getattr(data, "model", None),
                             usage=getattr(data, "usage", None),
+                            finish_reason=getattr(data, "stop_reason", None),
                         )
                     yield event
             except asyncio.CancelledError:

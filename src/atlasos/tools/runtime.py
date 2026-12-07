@@ -130,6 +130,7 @@ class AtlasToolRuntime:
         conversation_path: str | Path | None = None,
         external_tools: Sequence[ToolDefinition] = (),
         core_tools: Sequence[ToolDefinition] = (),
+        native_allowlist: frozenset[str] | None = None,
         search_index: ToolSearchIndex | None = None,
         search_backend: str = "keyword",
         embedding_model: str | None = None,
@@ -214,6 +215,12 @@ class AtlasToolRuntime:
                 raise ValueError(f"core tool {tool.name!r} is already registered as a core tool")
             core_defs[tool.name] = tool
             self._tool_sources[tool.name] = "atlas:host"
+        if native_allowlist is not None:
+            if sandbox_tools is None or not native_allowlist <= {
+                tool.name for tool in sandbox_tools.tool_definitions()
+            }:
+                raise ValueError("native allowlist must name configured sandbox tools")
+            core_defs = {name: tool for name, tool in core_defs.items() if name in native_allowlist}
         self.catalog = ToolCatalog(core_tool_names=frozenset(core_defs))
         for name in sorted(core_defs):
             self.registry.register(core_defs[name])

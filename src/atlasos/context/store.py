@@ -1,16 +1,28 @@
 """Logical context storage.
 
-The store is an in-memory projection of what AtlasOS knows; AnyCode checkpoints remain the
-source of truth for task execution. Versions are immutable: writing a new version never
-mutates an older one, so a ``ContextRef`` always resolves to the content it named.
+The legacy store retains the projection semantics used by existing entry points.
+The run-scoped store enforces immutable versions for the unified context API.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from threading import Lock
 from typing import Protocol
 
-from atlasos.context.models import ContextBlock, ContextRef
+from atlasos.context.models import (
+    ContextBlock,
+    ContextConflict,
+    ContextCorrupt,
+    ContextEntry,
+    ContextInvalid,
+    ContextMissing,
+    ContextRef,
+    ContextScope,
+    ContextScopeMismatch,
+    ScopedContextRef,
+    _publication_digest,
+)
 
 
 class ContextStore(Protocol):
@@ -69,3 +81,58 @@ class InMemoryContextStore:
             for block_id in sorted(self._blocks)
             for version in sorted(self._blocks[block_id])
         ]
+
+
+class RunScopedContextStore:
+    """Append-only in-memory store for one trusted run in a single process.
+
+    Direct store access belongs to the Host. Consumers use ContextResolver.
+    """
+
+    def __init__(self, scope: ContextScope) -> None:
+        if type(scope) is not ContextScope:
+            raise ContextInvalid("context store requires a run scope")
+        self._scope = scope
+        self._entries: dict[str, dict[int, ContextEntry]] = {}
+        self._lock = Lock()
+
+    @property
+    def scope(self) -> ContextScope:
+        return self._scope
+
+    def append_exact(self, block: ContextBlock, *, producer_id: str) -> ScopedContextRef:
+        """Publish a version or return its existing reference for an identical write."""
+
+        digest = _publication_digest(block, producer_id)
+        ref = ScopedContextRef(block.block_id, block.version, self.scope, digest)
+        entry = ContextEntry(ref, block, producer_id)
+        with self._lock:
+            versions = self._entries.setdefault(ref.block_id, {})
+            existing = versions.get(ref.version)
+            if existing is not None:
+                if existing != entry:
+                    raise ContextConflict("context version already has a different publication")
+                return existing.ref
+            if versions and ref.version <= max(versions):
+                raise ContextConflict("new context version must advance the published version")
+            versions[ref.version] = entry
+        return ref
+
+    def resolve_exact(self, ref: ScopedContextRef) -> ContextEntry:
+        """Read one verified version. Authorization is required before calling this method."""
+
+        if not isinstance(ref, ScopedContextRef):
+            raise ContextInvalid("exact context read requires a scoped reference")
+        if ref.scope != self.scope:
+            raise ContextScopeMismatch("reference belongs to another run")
+        with self._lock:
+            entry = self._entries.get(ref.block_id, {}).get(ref.version)
+        if entry is None:
+            raise ContextMissing("exact context version is missing")
+        if entry.ref != ref:
+            raise ContextCorrupt("exact context version failed integrity verification")
+        try:
+            entry.validate_integrity()
+        except ContextInvalid:
+            raise ContextCorrupt("stored context entry has invalid fields") from None
+        return entry

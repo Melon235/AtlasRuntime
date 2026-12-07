@@ -245,9 +245,7 @@ async def verify_goal(
         # A static PASS is not a correctness verdict when the oracle is external. The field is here
         # so no reader of this record can mistake the two, whatever they do with ``verdict``.
         "final_correctness": (
-            "EXTERNAL_ORACLE_PENDING"
-            if acceptance.oracle_mode == ORACLE_MODE_EXTERNAL
-            else verdict
+            "EXTERNAL_ORACLE_PENDING" if acceptance.oracle_mode == ORACLE_MODE_EXTERNAL else verdict
         ),
         "external_oracle": (
             None

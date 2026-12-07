@@ -27,6 +27,7 @@ import subprocess
 import sys
 import uuid
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -39,6 +40,7 @@ from anycode.runstore.store import FilesystemRunStore
 from anycode.security.redaction import safe_exception_message
 from anycode.tools.idempotency import SQLiteToolIdempotencyStore
 from anycode.types import (
+    LLMAdapter,
     LLMChatOptions,
     LLMMessage,
     LLMResponse,
@@ -61,8 +63,12 @@ from atlasos.context import (
     StablePromptRenderer,
     TaskScopedSelector,
 )
+from atlasos.context.models import ContextScope
+from atlasos.context.renderer import PromptLayout
+from atlasos.context.store import RunScopedContextStore
 from atlasos.context.task_prompt import AtlasTaskPromptBuilder
 from atlasos.context.transform import ContextPilotDedupTransform, IdentityContextTransform
+from atlasos.context.unified_prompt import ContextObservedAdapter, UnifiedTaskPromptBuilder
 from atlasos.integrations.anycode_engine import AtlasContextEngine
 from atlasos.integrations.deepseek import DeepSeekAdapter
 from atlasos.ledger import SQLiteActionLedgerStore
@@ -107,6 +113,10 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIG = REPO_ROOT / "experiments" / "configs" / "v2-uat.yaml"
 _IGNORED_FIXTURE_PARTS = frozenset({".git", "__pycache__", ".pytest_cache"})
 _FAKE_IMAGE = "fake@sha256:0123456789abcdef"
+_CODING_SESSION_PROVIDER = "atlasos-coding-session"
+_SESSION_ADAPTER_FACTORY: ContextVar[Callable[[], LLMAdapter] | None] = ContextVar(
+    "atlasos_coding_adapter_factory", default=None
+)
 
 
 @dataclass(frozen=True)
@@ -253,7 +263,18 @@ class ScriptedAdapter:
         return _gen()
 
 
-def _register_provider(name: str, *, scripted: bool) -> None:
+async def _registered_coding_provider(**_: Any) -> LLMAdapter:
+    factory = _SESSION_ADAPTER_FACTORY.get()
+    if factory is None:
+        raise RuntimeError("coding provider requires an active coding session")
+    return factory()
+
+
+def _session_adapter_factory(
+    *,
+    scripted: bool,
+    context_builder: Callable[[], UnifiedTaskPromptBuilder | None] | None = None,
+) -> Callable[[], LLMAdapter]:
     if scripted:
 
         def read_and_test() -> list[Any]:
@@ -273,16 +294,16 @@ def _register_provider(name: str, *, scripted: bool) -> None:
         counter = [0]
         adapter = ScriptedAdapter([read_and_test, lambda: [TextBlock(text="done")]], counter)
 
-        async def factory(**_: Any) -> ScriptedAdapter:
-            return adapter
+        def factory() -> LLMAdapter:
+            return ContextObservedAdapter(adapter, context_builder) if context_builder else adapter
 
-        register_provider_factory(name, factory)
-        return
+        return factory
 
-    async def deepseek_factory(**_: Any) -> DeepSeekAdapter:
-        return DeepSeekAdapter.from_env()
+    def deepseek_factory() -> LLMAdapter:
+        provider = DeepSeekAdapter.from_env()
+        return ContextObservedAdapter(provider, context_builder) if context_builder else provider
 
-    register_provider_factory(name, deepseek_factory)
+    return deepseek_factory
 
 
 def _coding_policy() -> ActionPolicy:
@@ -501,7 +522,8 @@ def _build_context_plane(
     config: AtlasConfig,
     spec: AtlasTaskSpec,
     agent_config: Any,
-) -> AtlasTaskPromptBuilder | None:
+    run_id: str | None = None,
+) -> AtlasTaskPromptBuilder | UnifiedTaskPromptBuilder | None:
     """Wire the existing Context Plane into one coding task, or keep upstream behaviour.
 
     The switch is the shipped YAML key ``context.policy``: ``upstream_default`` returns ``None``
@@ -510,6 +532,7 @@ def _build_context_plane(
     """
 
     context_config = config.context
+    context_config.validate_protocol()
     if context_config.prompt_layout != "legacy":
         # The coding app composes the prompt builder without a layout and hands the task text to the
         # worker factory as well, so it can only render legacy. Refuse instead of quietly ignoring
@@ -521,6 +544,16 @@ def _build_context_plane(
         )
     if context_config.policy != "task_scoped":
         return None
+    if context_config.protocol == "unified_v1":
+        if not run_id or agent_config.name != spec.assignee:
+            raise ValueError(
+                "unified coding context requires the trusted run and worker assignment"
+            )
+        return UnifiedTaskPromptBuilder(
+            store=RunScopedContextStore(ContextScope(run_id)),
+            specs_by_title={spec.title: spec},
+            system_prompts={spec.assignee: agent_config.system_prompt or ""},
+        )
     renderer = (
         NaiveExecutionOrderRenderer()
         if context_config.renderer == "naive_execution_order"
@@ -584,7 +617,7 @@ def _build_run_budget(options: CodingRunOptions) -> RunBudgetState | None:
 
 
 def _context_evidence(
-    builder: AtlasTaskPromptBuilder | None,
+    builder: AtlasTaskPromptBuilder | UnifiedTaskPromptBuilder | None,
     atlas_task_id: str,
 ) -> dict[str, Any] | None:
     if builder is None:
@@ -592,8 +625,15 @@ def _context_evidence(
     render = builder.last(atlas_task_id)
     if render is None:
         return None
+    if isinstance(builder, UnifiedTaskPromptBuilder):
+        return {
+            "enabled": True,
+            "context_layout_hash": render.context_layout_hash,
+            **builder.evidence()[atlas_task_id],
+        }
     return {
         "enabled": True,
+        "protocol": "legacy",
         "context_layout_hash": render.context_layout_hash,
         "full_prompt_hash": render.full_prompt_hash,
         "stable_prefix_hash": render.stable_prefix_hash,
@@ -651,6 +691,7 @@ async def run_coding_session(options: CodingRunOptions) -> tuple[dict[str, Any],
 
     load_dotenv(REPO_ROOT / ".env", override=False)
     config = _load_sandbox_config(options)
+    config.context.validate_protocol()
     provider_name = ""
     provider: Any = None
     manager: ProjectSandboxManager | None = None
@@ -670,7 +711,7 @@ async def run_coding_session(options: CodingRunOptions) -> tuple[dict[str, Any],
     cache_hit_tokens = 0
     total_prompt_tokens = 0
     completion_tokens = 0
-    prompt_builder: AtlasTaskPromptBuilder | None = None
+    prompt_builder: AtlasTaskPromptBuilder | UnifiedTaskPromptBuilder | None = None
     budget_state: RunBudgetState | None = None
     tool_calls: list[dict[str, Any]] = []
     workspace_export: Path | None = None
@@ -687,6 +728,9 @@ async def run_coding_session(options: CodingRunOptions) -> tuple[dict[str, Any],
     task_id = f"{run_id}-task"
     worker_id = f"{run_id}-worker"
     worker: Any = None
+
+    def current_unified_builder() -> UnifiedTaskPromptBuilder | None:
+        return prompt_builder if isinstance(prompt_builder, UnifiedTaskPromptBuilder) else None
 
     try:
         if not options.scripted and not os.environ.get("DEEPSEEK_API_KEY"):
@@ -715,8 +759,6 @@ async def run_coding_session(options: CodingRunOptions) -> tuple[dict[str, Any],
 
         project_config = _project_config(config, provider_name, scripted=options.scripted)
         metrics.workspace_root = project_config.workspace_root
-        _register_provider(options.provider, scripted=options.scripted)
-
         store = FilesystemRunStore(run_dir / "trajectory")
         recorder = TrajectoryRecorder(store, run_id, agent_name="atlas-uat", model=options.model)
         suspension_store = SQLiteSuspensionStore(runs_root / "suspension.db")
@@ -756,6 +798,13 @@ async def run_coding_session(options: CodingRunOptions) -> tuple[dict[str, Any],
             ),
             worker_id=worker_id,
             task_id=task_id,
+            # Unified sends task data in its user turn. Reuse the factory's trusted-only system
+            # template without enabling the shared-public-context body layout.
+            prompt_layout=(
+                PromptLayout.SHARED_PREFIX
+                if config.context.protocol == "unified_v1"
+                else PromptLayout.LEGACY
+            ),
         )
 
         manager = ProjectSandboxManager(
@@ -813,6 +862,7 @@ async def run_coding_session(options: CodingRunOptions) -> tuple[dict[str, Any],
             update={
                 "tool_security": ToolSecurityPolicy(workspace_root="/workspace/project"),
                 "max_turns": options.max_turns,
+                "provider": _CODING_SESSION_PROVIDER,
             }
         )
         context_spec = AtlasTaskSpec(
@@ -825,6 +875,7 @@ async def run_coding_session(options: CodingRunOptions) -> tuple[dict[str, Any],
             config=config,
             spec=context_spec,
             agent_config=agent_config,
+            run_id=run_id,
         )
         budget_state = _build_run_budget(options)
         engine = AtlasContextEngine(
@@ -839,10 +890,22 @@ async def run_coding_session(options: CodingRunOptions) -> tuple[dict[str, Any],
             description=context_spec.description,
             assignee=worker.worker_name,
         )
+        # AnyCode's registry is process-wide. Register one stateless factory and bind the
+        # actual adapter factory in this session's execution context only.
+        register_provider_factory(_CODING_SESSION_PROVIDER, _registered_coding_provider)
+        adapter_token = _SESSION_ADAPTER_FACTORY.set(
+            _session_adapter_factory(
+                scripted=options.scripted,
+                context_builder=(
+                    current_unified_builder if config.context.protocol == "unified_v1" else None
+                ),
+            )
+        )
         token = set_current_task_id(task_id)
         try:
             result = await engine.run_tasks(team, [task])
         finally:
+            _SESSION_ADAPTER_FACTORY.reset(adapter_token)
             reset_current_task_id(token)
         agent_success = result.success
         agent_result = result.agent_results.get(worker.worker_name)
@@ -927,7 +990,13 @@ async def run_coding_session(options: CodingRunOptions) -> tuple[dict[str, Any],
                     )
         elif manager is not None:
             metrics.sandbox_destroyed = manager.destroyed_count > 0
-        if not retained and cleanup_failure is None and not metrics.sandbox_destroyed:
+        if (
+            manager is not None
+            and manager.create_count > 0
+            and not retained
+            and cleanup_failure is None
+            and not metrics.sandbox_destroyed
+        ):
             cleanup_failure = _UATFailure(
                 "SANDBOX_PROVIDER_FAILURE",
                 "sandbox_cleanup",

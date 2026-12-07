@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
@@ -478,6 +479,43 @@ def reject_patch(
     _patch_decision(run_id, "reject", runs_root, digest, yes)
 
 
+class WorkbenchPreset(StrEnum):
+    PREVIEW = "preview"
+    LOCAL = "local"
+
+
+@app.command("workbench")
+def workbench(
+    preset: WorkbenchPreset = typer.Argument(WorkbenchPreset.PREVIEW),
+    port: int = typer.Option(8000, "--port", min=1, max=65535),
+    runs_root: Path | None = typer.Option(None, "--runs-root"),
+) -> None:
+    """Open the loopback Workbench: read-only preview or local deterministic execution.
+
+    Neither preset loads a real Provider or Sandbox. Historical cases ship with the package.
+    Local input values are public review data; never enter secrets.
+    """
+    import uvicorn
+
+    from atlasos.app.web import create_app
+
+    local = preset == WorkbenchPreset.LOCAL
+    root = runs_root or Path.home() / ".atlasos" / (
+        "workbench-local" if local else "workbench-preview"
+    )
+    instance = create_app(
+        runs_root=root,
+        replay_roots=[],
+        read_only=not local,
+        provider="deterministic",
+        sandbox_enabled=False,
+        local_mcp=local,
+    )
+    console.print(f"Workbench ({preset.value}): http://127.0.0.1:{port}/workbench")
+    console.print("Real Provider: disabled · Sandbox: disabled · remote MCP: not configured")
+    uvicorn.run(instance, host="127.0.0.1", port=port, log_level="info")
+
+
 @app.command("web")
 def web(
     host: str = typer.Option("127.0.0.1", "--host"),
@@ -506,6 +544,16 @@ def web(
         "--no-sandbox",
         help="run tasks on the host without isolation; recorded as host mode in every run",
     ),
+    workbench_fixture: list[Path] | None = typer.Option(
+        None,
+        "--workbench-fixture",
+        help="Host JSON declaration of a pinned Git fixture. Repeat for multiple fixtures.",
+    ),
+    local_mcp: bool = typer.Option(
+        False,
+        "--local-mcp",
+        help="Enable the trusted local stdio MCP tools and human review profile.",
+    ),
 ) -> None:
     """Start the loopback-only FastAPI Web UI, including the read-only replay workbench."""
     import uvicorn
@@ -513,6 +561,7 @@ def web(
     from atlasos.app.replay import EVIDENCE_ROOT_ENV
     from atlasos.app.replay.sources import ReplayConfigError, parse_root_specs
     from atlasos.app.web import create_app
+    from atlasos.app.workbench import read_workbench_fixture
 
     try:
         roots = parse_root_specs(
@@ -536,15 +585,25 @@ def web(
             "empty; pass --replay-roots or set ATLASOS_REPLAY_ROOTS"
         )
 
+    try:
+        fixtures = tuple(
+            read_workbench_fixture(path, sandbox_enabled=not no_sandbox)
+            for path in workbench_fixture or ()
+        )
+    except (OSError, ValueError):
+        return _error(ValueError("invalid Workbench fixture declaration or snapshot"))
     app_instance = create_app(
         runs_root=runs_root or DEFAULT_RUNS_ROOT,
         replay_roots=roots,
         read_only=read_only,
         provider=provider,
         sandbox_enabled=not no_sandbox,
+        workbench_fixtures=fixtures,
+        local_mcp=local_mcp,
     )
     console.print(f"console:   http://{host}:{port}/          (live runs, provider={provider})")
-    console.print(f"workbench: http://{host}:{port}/replay   (historical + finished live runs)")
+    console.print(f"workbench: http://{host}:{port}/workbench")
+    console.print(f"historical replay: http://{host}:{port}/replay")
     uvicorn.run(app_instance, host=host, port=port, log_level="info")
 
 

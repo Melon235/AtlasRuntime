@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "atlasos"
 version = "0.1.0"
-description = "A context-aware and reliable agent execution runtime built on AnyCode"
+description = "A context-aware agent runtime for software engineering with governed execution and observability"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -22,6 +22,8 @@ dependencies = [
 atlas = "atlasos.app.cli:app"
 
 [project.optional-dependencies]
+# Local stdio MCP tools without optional embedding/retrieval model dependencies.
+mcp = ["mcp>=1.10,<2"]
 # ContextPilot pulls a heavy scientific stack; install it only for the
 # context-optimization spikes and ablations.
 contextpilot = ["contextpilot==0.5.0"]
@@ -61,6 +63,14 @@ dev = [
 [tool.hatch.build.targets.wheel]
 packages = ["src/atlasos"]
 
+# Public source package: product source and user documentation, not private/historical run bundles.
+# This is a distribution boundary, not a lint or test exclusion. Historical development files remain on archive refs.
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src/atlasos", "/README.md", "/README.en.md", "/LICENSE", "/pyproject.toml",
+    "/uv.lock", "/THIRD_PARTY.md", "/docs", "/examples", "/tests", "/tools", "/AGENTS.md",
+]
+
 [tool.uv]
 package = true
 
@@ -68,23 +78,12 @@ package = true
 line-length = 100
 target-version = "py312"
 src = ["src", "tests"]
-# The Stage F fixtures are materialised data: their bytes are written into a workspace and hashed,
-# so they are not formatted or linted as project source. The qualification harness still reads them.
-extend-exclude = ["experiments/stage_f/fixtures"]
-
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC"]
 
 [tool.ruff.lint.per-file-ignores]
 # Typer declares CLI options in default arguments by design.
 "src/atlasos/app/cli.py" = ["B008"]
-# These modules embed fixture source and oracle programs as string literals. A line inside such a
-# literal is part of a file that is materialised and hashed; re-wrapping it would change the fixture.
-"experiments/stage_benchmark/tasks/*.py" = ["E501"]
-# Same reason for the Stage F fixtures: the seed, reference and oracle are string literals whose bytes
-# are materialised and hashed, so re-wrapping a line would change the task.
-"experiments/stage_f/tasks/*.py" = ["E501"]
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]

@@ -388,11 +388,15 @@ class ProjectSandboxManager:
                 context=context,
                 config=self.config,
             )
-            created = await self.provider.create(spec)
-            if not created.ok or created.handle is None:
-                raise SandboxProviderError(
-                    f"sandbox create failed; sandbox task fails closed: {created.error}"
-                )
+            try:
+                created = await self.provider.create(spec)
+                if not created.ok or created.handle is None:
+                    raise SandboxProviderError(
+                        f"sandbox create failed; sandbox task fails closed: {created.error}"
+                    )
+            except BaseException:
+                source.bundle_path.unlink(missing_ok=True)
+                raise
             self.create_count += 1
             handle = created.handle
             binding_id = derive_sandbox_binding_id(

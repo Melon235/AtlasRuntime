@@ -29,9 +29,10 @@ import json
 from collections.abc import Callable
 
 from anycode import AnyCode
+from anycode.checkpoint.manager import CheckpointManager
 from anycode.core.agent import Agent
 from anycode.tasks.queue import TaskQueue
-from anycode.types import AgentConfig, OrchestratorConfig, Task
+from anycode.types import AgentConfig, CheckpointStore, OrchestratorConfig, Task
 from pydantic import BaseModel
 
 from atlasos.budget import RunBudgetHook, RunBudgetState
@@ -66,6 +67,8 @@ class AtlasContextEngine(AnyCode):
         tool_runtime: AtlasToolRuntime | None = None,
         budget_state: RunBudgetState | None = None,
         compaction: HistoryCompactionRuntime | None = None,
+        checkpoint_store: CheckpointStore | None = None,
+        restrict_agent_tools: bool = False,
     ) -> None:
         if (budget_state is not None or compaction is not None) and tool_runtime is None:
             raise ValueError(
@@ -73,10 +76,15 @@ class AtlasContextEngine(AnyCode):
                 "share one agent construction path so the hook is attached to all LLM requests"
             )
         super().__init__(config)
+        if checkpoint_store is not None:
+            if config.checkpoint is None or not config.checkpoint.enabled:
+                raise ValueError("a checkpoint store requires enabled checkpoint configuration")
+            self._checkpoint_manager = CheckpointManager(config.checkpoint, store=checkpoint_store)
         self._atlas_prompt_builder = prompt_builder
         self._tool_runtime = tool_runtime
         self._budget_state = budget_state
         self._compaction = compaction
+        self._restrict_agent_tools = restrict_agent_tools
 
     def _build_task_prompt(self, task: Task, queue: TaskQueue) -> str:
         if self._atlas_prompt_builder is None:
@@ -101,7 +109,10 @@ class AtlasContextEngine(AnyCode):
             )
         # Native surface is fixed for the run: only catalog core tools are visible. MCP and
         # other external tools are registered in the same registry but filtered out here.
-        typed = typed.model_copy(update={"tools": list(self._tool_runtime.agent_tools)})
+        tools = list(self._tool_runtime.agent_tools)
+        if self._restrict_agent_tools:
+            tools = [tool for tool in tools if tool in (typed.tools or ())]
+        typed = typed.model_copy(update={"tools": tools})
         hooks = [*(self._hooks or [])]
         compaction_hook: ToolResultCompactionHook | None = None
         if self._compaction is not None:

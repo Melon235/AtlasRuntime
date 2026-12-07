@@ -11,6 +11,7 @@ from anycode.identity.context import ExecutionContext
 from anycode.types import AgentConfig
 
 from atlasos.context.renderer import PromptLayout
+from atlasos.context.view_renderer import RenderedContextView
 from atlasos.workers.catalog import WorkerCatalog
 from atlasos.workers.models import (
     WorkerAssignment,
@@ -26,6 +27,7 @@ from atlasos.workers.renderer import (
     render_effective_context_hash,
     render_worker_context,
     render_worker_context_hash,
+    render_worker_profile,
 )
 from atlasos.workers.store import WorkerStore
 
@@ -57,6 +59,7 @@ class ScopedWorkerFactory:
         store: WorkerStore,
         catalog: WorkerCatalog | None = None,
         available_tools: Iterable[str] | None = None,
+        tool_allowlist: frozenset[str] | None = None,
         clock: Callable[[], datetime] | None = None,
         id_factory: Callable[[], str] | None = None,
         trajectory_recorder: TrajectoryRecorder | None = None,
@@ -68,9 +71,26 @@ class ScopedWorkerFactory:
         self.available_tools = frozenset(
             DEFAULT_AVAILABLE_TOOLS if available_tools is None else available_tools
         )
+        self._tool_allowlist = tool_allowlist
         self._clock = clock or (lambda: datetime.now(UTC))
         self._id_factory = id_factory or (lambda: uuid.uuid4().hex)
         self.trajectory_recorder = trajectory_recorder
+
+    def _effective_profile(self, profile_id: str) -> WorkerProfile:
+        profile = self.catalog.resolve(profile_id)
+        if self._tool_allowlist is None:
+            return profile
+        return profile.model_copy(
+            update={
+                "base_tools": tuple(
+                    tool for tool in profile.base_tools if tool in self._tool_allowlist
+                ),
+                "instructions": (
+                    profile.instructions
+                    + " Use only the listed tools. Never emulate a tool call in text."
+                ),
+            }
+        )
 
     def create(
         self,
@@ -81,10 +101,14 @@ class ScopedWorkerFactory:
         worker_id: str | None = None,
         task_id: str | None = None,
         prompt_layout: str = PromptLayout.LEGACY,
+        rendered_view: RenderedContextView | None = None,
+        _operating_scope: tuple[str, ...] | None = None,
     ) -> WorkerInstance:
-        profile = self.catalog.resolve(assignment.profile_id)
+        profile = self._effective_profile(assignment.profile_id)
         self._validate_profile(profile)
-        layout = PromptLayout(prompt_layout)
+        layout = (
+            PromptLayout.SHARED_PREFIX if rendered_view is not None else PromptLayout(prompt_layout)
+        )
         actual_worker_id = worker_id or self._id_factory()
         actual_task_id = task_id or self._id_factory()
         task = WorkerTaskContext(
@@ -92,13 +116,20 @@ class ScopedWorkerFactory:
             objective=assignment.task,
             background=assignment.context,
         )
-        rendered = render_worker_context(profile, task, layout=layout)
+        rendered = (
+            render_worker_profile(profile)
+            if rendered_view is not None
+            else render_worker_context(profile, task, layout=layout)
+        )
         context = self._derive_context(
             parent_context=parent_context,
             parent_agent=parent_agent,
             profile=profile,
             worker_id=actual_worker_id,
             task_id=actual_task_id,
+            operating_scope=profile.operating_scope
+            if _operating_scope is None
+            else _operating_scope,
         )
         worker_name = f"{profile.profile_id}:{actual_worker_id}"
         config = AgentConfig(
@@ -143,7 +174,7 @@ class ScopedWorkerFactory:
                 f"worker {worker_id!r} was created with prompt_layout={record.prompt_layout!r}; "
                 "worker resume is defined for the legacy layout only"
             )
-        profile = self.catalog.resolve(record.profile_id)
+        profile = self._effective_profile(record.profile_id)
         self._validate_profile(profile)
         rendered = render_worker_context(profile, record.task_context)
         expected_hash = render_worker_context_hash(profile, record.task_context)
@@ -219,13 +250,16 @@ class ScopedWorkerFactory:
         profile,
         worker_id: str,
         task_id: str,
+        operating_scope: tuple[str, ...],
     ) -> ExecutionContext:
+        if not operating_scope or not set(operating_scope) <= set(profile.operating_scope):
+            raise WorkerConfigurationError("worker capability grant is outside the profile scope")
         metadata = WorkerRuntimeMetadata(
             worker_id=worker_id,
             profile_id=profile.profile_id,
             parent_agent=parent_agent,
             task_id=task_id,
-            operating_scope=profile.operating_scope,
+            operating_scope=operating_scope,
             can_delegate=profile.can_delegate,
         )
         # Read the delegation identity from the raw parent before filtering strips it: a worker is
@@ -247,7 +281,9 @@ class ScopedWorkerFactory:
         attributes["worker_id"] = worker_id
         attributes["profile_id"] = profile.profile_id
         attributes["worker_profile"] = profile.profile_id
-        attributes["operating_scope"] = profile.operating_scope[0]
+        attributes["operating_scope"] = next(
+            scope for scope in profile.operating_scope if scope in operating_scope
+        )
         attributes["task_id"] = task_id
         attributes["parent_agent"] = parent_agent
         attributes["worker_name"] = f"{profile.profile_id}:{worker_id}"

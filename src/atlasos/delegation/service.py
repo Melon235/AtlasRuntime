@@ -23,7 +23,7 @@ import asyncio
 import json
 import time
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -38,6 +38,9 @@ from anycode.types import (
 )
 
 from atlasos.budget import RunBudgetHook, RunBudgetState
+from atlasos.context.models import ContextError
+from atlasos.context.view_renderer import RenderedContextView
+from atlasos.delegation.dynamic_context import DynamicContextAdapter, DynamicPreparationError
 from atlasos.delegation.handoff import (
     DELEGATE_READ_TOOL,
     DelegatedResultIndex,
@@ -68,7 +71,7 @@ from atlasos.delegation.router import (
     ProfileFacts,
 )
 from atlasos.delegation.usage import UsageAttributionHook
-from atlasos.handoff import HandoffStore
+from atlasos.handoff import HandoffError, HandoffStore
 from atlasos.tools.conversation import AtlasToolAgent, reset_current_task_id, set_current_task_id
 from atlasos.workers import ScopedWorkerFactory, WorkerAssignment, WorkerCatalog, WorkerInstance
 from atlasos.workers.models import WorkerConfigurationError
@@ -126,9 +129,11 @@ class DelegationService:
         ownership: DelegatedOwnershipPolicy | None = None,
         granted_write_paths: dict[str, tuple[str, ...]] | None = None,
         available_tools: Iterable[str] | None = None,
+        worker_tool_allowlist: frozenset[str] | None = None,
         router: DelegationRouter | None = None,
         trajectory_recorder: Any | None = None,
         clock: Callable[[], datetime] | None = None,
+        dynamic_context: DynamicContextAdapter | None = None,
     ) -> None:
         self.run_id = run_id
         self.run_dir = Path(run_dir)
@@ -146,9 +151,20 @@ class DelegationService:
         self.ownership = ownership
         self.granted_write_paths = dict(granted_write_paths or {})
         self.router = router or DelegationRouter()
+        self.dynamic_context = dynamic_context
+        self._dynamic_round_lock = asyncio.Lock()
+        if dynamic_context is not None and (
+            dynamic_context.scope.run_id != run_id
+            or dynamic_context.parent_task_id != parent_task_id
+        ):
+            raise ValueError("Dynamic Context must match the delegation run and parent")
         self._clock = clock or (lambda: datetime.now(UTC))
         self.worker_store = worker_store or WorkerStore(self.run_dir / "workers.json")
-        self.handoff_store = handoff_store or HandoffStore(self.run_dir / "handoffs", run_id=run_id)
+        self.handoff_store = handoff_store or HandoffStore(
+            self.run_dir / "handoffs",
+            run_id=run_id,
+            producer_scoped_refs=dynamic_context is not None,
+        )
         self.handoff_index = handoff_index or DelegatedResultIndex(
             run_id=run_id, path=self.run_dir / "delegation" / "handoffs.json"
         )
@@ -157,13 +173,25 @@ class DelegationService:
             index=self.handoff_index,
             parent_task_id=parent_task_id,
             parent_agent=parent_agent,
+            require_run_binding=dynamic_context is not None,
         )
+        if dynamic_context is not None and (
+            not self.reader.require_run_binding
+            or self.reader.store is not self.handoff_store
+            or self.reader.index is not self.handoff_index
+            or self.reader.parent_task_id != parent_task_id
+            or self.reader.parent_agent != parent_agent
+            or self.handoff_store.run_id != run_id
+            or not self.handoff_store.producer_scoped_refs
+        ):
+            raise ValueError("Dynamic Context requires a run-bound handoff reader for its parent")
         self.factory = ScopedWorkerFactory(
             model=model,
             provider=provider,
             store=self.worker_store,
             catalog=self.catalog,
             available_tools=available_tools,
+            tool_allowlist=worker_tool_allowlist,
             trajectory_recorder=trajectory_recorder,
             clock=self._clock,
         )
@@ -174,6 +202,8 @@ class DelegationService:
         self._finished_at: datetime | None = None
         self._active_children = 0
         self._max_active_children = 0
+        self._internal_failure: str | None = None
+        self.internal_error: dict[str, str] | None = None
 
     # -- public entry ---------------------------------------------------------
 
@@ -185,27 +215,55 @@ class DelegationService:
         if denial is not None:
             self._identity_denials += 1
             return ToolResult(data=_refusal_payload(denial, None), is_error=True)
-        if self._rounds >= self.limits.max_delegation_rounds:
+        if self.dynamic_context is None and self._rounds >= self.limits.max_delegation_rounds:
             decision = self._static_decision(
                 request, REASON_ROUND_LIMIT_EXCEEDED, "GATE_M_ROUND_LIMIT"
             )
             return ToolResult(data=_refusal_payload(REASON_ROUND_LIMIT_EXCEEDED, decision))
         batch = await self.run_batch(request)
+        if REASON_ROUND_LIMIT_EXCEEDED in batch.decision.reason_codes:
+            return ToolResult(data=_refusal_payload(REASON_ROUND_LIMIT_EXCEEDED, batch.decision))
         data, truncated = self.render(batch)
         rendered = batch.model_copy(
             update={"result_chars": len(data), "result_truncated": truncated}
         )
         if self._batches and self._batches[-1] is batch:
             self._batches[-1] = rendered
-        return ToolResult(data=data, is_error=False)
+        return ToolResult(data=data, is_error=self._internal_failure is not None)
 
     async def run_batch(self, request: DelegateTasksInput) -> DelegationBatch:
         """Admission, worker creation, concurrent execution, and evidence assembly."""
+        if self.dynamic_context is None:
+            return await self._run_batch(request)
+        # Keep each wave concurrent. Separate tool calls share the round limit and catalog.
+        async with self._dynamic_round_lock:
+            if self._internal_failure is not None:
+                decision = self._static_decision(
+                    request, REASON_RUNTIME_UNAVAILABLE, "GATE_M_WORKER_LIFECYCLE"
+                )
+                return DelegationBatch(round=self._rounds, route=decision.route, decision=decision)
+            if self._rounds >= self.limits.max_delegation_rounds:
+                decision = self._static_decision(
+                    request, REASON_ROUND_LIMIT_EXCEEDED, "GATE_M_ROUND_LIMIT"
+                )
+                return DelegationBatch(round=self._rounds, route=decision.route, decision=decision)
+            self._max_active_children = 0
+            return await self._run_batch(request)
 
+    async def _run_batch(self, request: DelegateTasksInput) -> DelegationBatch:
         self._rounds += 1
         if self._started_at is None:
             self._started_at = self._clock()
-        decision = self.router.decide(request, context=self.plan_context())
+        context = self.plan_context()
+        dynamic = self.dynamic_context
+        if dynamic is not None and dynamic.independent_consumption is not None:
+            consumption = self._independent_consumption_keys(request)
+            context = replace(context, independent_consumption_keys=consumption)
+        decision = self.router.decide(request, context=context)
+        if context.independent_consumption_keys:
+            decision = decision.model_copy(
+                update={"routing_evidence": ("host_contract", "disclosed_completed_predecessor")}
+            )
         # ``perf_counter`` rather than ``monotonic``: on Windows the latter is ~15.6 ms coarse,
         # which is too coarse to observe that two children actually overlapped.
         batch_start = time.perf_counter()
@@ -216,9 +274,38 @@ class DelegationService:
 
         admitted_keys = decision.admitted_specs()
         specs = [spec for spec in request.tasks if spec.key in admitted_keys]
+        views: dict[str, RenderedContextView] = {}
+        if self.dynamic_context is None and any(spec.context_refs for spec in specs):
+            refusal = self._static_decision(request, REASON_INVALID_PLAN, "GATE_M_CONTEXT")
+            batch = DelegationBatch(round=self._rounds, route=refusal.route, decision=refusal)
+            self._batches.append(batch)
+            return batch
+        if self.dynamic_context is not None:
+            try:
+                views = self.dynamic_context.prepare_wave(
+                    [(self._worker_id(spec), spec) for spec in specs]
+                )
+            except DynamicPreparationError as error:
+                return self._preparation_failure(
+                    decision, specs, error.worker_id, error.code, str(error)
+                )
+            except Exception:  # noqa: BLE001 - no task has started; preserve the wave's terminal state
+                return self._internal_preparation_failure(decision, specs)
+        workers = []
+        creating_worker_id = None
         try:
-            workers = [self._create_worker(spec) for spec in specs]
+            for spec in specs:
+                creating_worker_id = self._worker_id(spec)
+                workers.append(self._create_worker(spec, views.get(creating_worker_id)))
         except (WorkerConfigurationError, ValueError) as error:
+            if self.dynamic_context is not None:
+                return self._preparation_failure(
+                    decision,
+                    specs,
+                    creating_worker_id,
+                    "worker_configuration_error",
+                    "the admitted worker could not be configured",
+                )
             refusal = self._static_decision(
                 request,
                 REASON_INVALID_PLAN,
@@ -228,8 +315,17 @@ class DelegationService:
             batch = DelegationBatch(round=self._rounds, route=refusal.route, decision=refusal)
             self._batches.append(batch)
             return batch
+        except Exception:  # noqa: BLE001 - no task has started; preserve the wave's terminal state
+            if self.dynamic_context is None:
+                raise
+            return self._internal_preparation_failure(decision, specs)
 
-        outcomes = await self._execute(workers, specs, batch_start=batch_start)
+        outcomes = await self._execute(workers, specs, views, decision, batch_start=batch_start)
+        return self._record_execution(decision, outcomes)
+
+    def _record_execution(
+        self, decision: DelegationDecision, outcomes: list[ChildOutcome]
+    ) -> DelegationBatch:
         batch = DelegationBatch(
             round=self._rounds,
             route=decision.route,
@@ -242,7 +338,84 @@ class DelegationService:
         self._batches.append(batch)
         return batch
 
+    def _preparation_failure(
+        self,
+        decision: DelegationDecision,
+        specs: list[DelegatedTaskSpec],
+        failed_worker_id: str | None,
+        code: str,
+        message: str,
+    ) -> DelegationBatch:
+        denied = []
+        for spec in specs:
+            worker_id = self._worker_id(spec)
+            affected = failed_worker_id is None or worker_id == failed_worker_id
+            denied.append(
+                ChildOutcome(
+                    key=spec.key,
+                    worker_id=worker_id,
+                    profile_id=spec.profile_id,
+                    status=ChildStatus.DENIED,
+                    success=False,
+                    error_code=code if affected else "context_wave_denied",
+                    error_message=(
+                        message if affected else "another child in this wave failed preparation"
+                    ),
+                )
+            )
+        batch = DelegationBatch(
+            round=self._rounds, route=decision.route, decision=decision, children=tuple(denied)
+        )
+        self._batches.append(batch)
+        return batch
+
+    def _internal_preparation_failure(
+        self, decision: DelegationDecision, specs: list[DelegatedTaskSpec]
+    ) -> DelegationBatch:
+        self._internal_failure = "Dynamic worker wave could not be prepared"
+        return self._preparation_failure(
+            decision, specs, None, "delegation_internal_error", self._internal_failure
+        )
+
     # -- plan context ---------------------------------------------------------
+
+    def _independent_consumption_keys(self, request: DelegateTasksInput) -> frozenset[str]:
+        dynamic = self.dynamic_context
+        if dynamic is None or dynamic.independent_consumption is None:
+            return frozenset()
+        requirement = dynamic.independent_consumption
+        # Only earlier completed children whose outputs were published for this parent can prove
+        # the declared input. This runs under the existing wave serialization lock.
+        eligible = {
+            (child.worker_id, child.ref_id)
+            for batch in self._batches
+            for child in batch.children
+            if child.success
+            and child.status == ChildStatus.COMPLETED
+            and child.key in requirement.producer_keys
+        }
+        proven = set()
+        for spec in request.tasks:
+            try:
+                selected = dynamic.preflight_consumption(spec)
+            except ContextError:
+                # An otherwise admissible proposal still reaches the original prepare_wave
+                # diagnostics. A ref-only proposal obtains no routing evidence from an invalid ref.
+                continue
+            if selected and all(
+                item in eligible
+                and self.handoff_index.lookup(item[1])
+                == {
+                    "run_id": self.run_id,
+                    "parent_task_id": self.parent_task_id,
+                    "parent_agent": self.parent_agent,
+                    "worker_id": item[0],
+                    "key": item[0].rsplit(":", 1)[-1],
+                }
+                for item in selected
+            ):
+                proven.add(spec.key)
+        return frozenset(proven)
 
     def plan_context(self) -> DelegationPlanContext:
         profiles = {
@@ -282,7 +455,15 @@ class DelegationService:
     async def aclose(self) -> None:
         """Freeze the evidence clock. Children are reaped by :meth:`_execute` on cancellation."""
 
+        if self.dynamic_context is not None:
+            async with self._dynamic_round_lock:
+                self._finished_at = self._clock()
+            return
         self._finished_at = self._clock()
+
+    @property
+    def internal_failure(self) -> str | None:
+        return self._internal_failure
 
     @property
     def rounds(self) -> int:
@@ -299,7 +480,9 @@ class DelegationService:
             return REASON_NESTED_DELEGATION
         if caller.task_id != self.parent_task_id:
             return REASON_NESTED_DELEGATION
-        if caller.root is not None and caller.root != self.run_id:
+        if caller.root != self.run_id and (
+            self.dynamic_context is not None or caller.root is not None
+        ):
             return REASON_NESTED_DELEGATION
         if self.tool_runtime is None:
             return REASON_RUNTIME_UNAVAILABLE
@@ -307,8 +490,13 @@ class DelegationService:
 
     # -- workers --------------------------------------------------------------
 
-    def _create_worker(self, spec: DelegatedTaskSpec) -> WorkerInstance:
-        worker_id = f"{self.parent_task_id}:r{self._rounds}:{spec.key}"
+    def _worker_id(self, spec: DelegatedTaskSpec) -> str:
+        return f"{self.parent_task_id}:r{self._rounds}:{spec.key}"
+
+    def _create_worker(
+        self, spec: DelegatedTaskSpec, view: RenderedContextView | None
+    ) -> WorkerInstance:
+        worker_id = self._worker_id(spec)
         worker = self.factory.create(
             parent_context=self.parent_context,
             parent_agent=self.parent_agent,
@@ -319,7 +507,10 @@ class DelegationService:
             ),
             worker_id=worker_id,
             task_id=worker_id,
+            rendered_view=view,
         )
+        if self.dynamic_context is not None:
+            self.dynamic_context.record_system_prompt(worker_id, worker.rendered_context)
         if self.ownership is not None:
             # Exactly the declared paths, which the router already proved are inside the Host
             # grant. A child that declares nothing owns nothing and is read-only by construction.
@@ -330,7 +521,9 @@ class DelegationService:
             )
         return worker
 
-    def _build_agent(self, worker: WorkerInstance, usage: UsageAttributionHook) -> AtlasToolAgent:
+    def _build_agent(
+        self, worker: WorkerInstance, usage: UsageAttributionHook
+    ) -> tuple[AtlasToolAgent, RunBudgetHook | None]:
         config = worker.agent_config.model_copy(
             update={
                 "max_turns": min(worker.profile.max_turns, self.limits.child_max_turns),
@@ -356,7 +549,7 @@ class DelegationService:
         # Last, so the estimate-based admission and the conversation snapshot stay first; this
         # hook only observes the provider-reported usage.
         hooks.append(usage)
-        return AtlasToolAgent(
+        agent = AtlasToolAgent(
             config,
             self.tool_runtime.registry,
             self.tool_runtime.executor,
@@ -365,6 +558,7 @@ class DelegationService:
             tool_runtime=self.tool_runtime,
             budget_hook=budget_hook,
         )
+        return agent, budget_hook
 
     # -- execution ------------------------------------------------------------
 
@@ -372,31 +566,85 @@ class DelegationService:
         self,
         workers: list[WorkerInstance],
         specs: list[DelegatedTaskSpec],
+        views: dict[str, RenderedContextView],
+        decision: DelegationDecision,
         *,
         batch_start: float,
     ) -> list[ChildOutcome]:
         gate = asyncio.Semaphore(self.limits.max_parallel_children)
         tasks = [
             asyncio.create_task(
-                self._one_child(worker, spec, gate=gate, batch_start=batch_start),
+                self._one_child(
+                    worker, spec, views.get(worker.worker_id), gate=gate, batch_start=batch_start
+                ),
                 name=f"delegate:{worker.worker_id}",
             )
             for worker, spec in zip(workers, specs, strict=True)
         ]
+        wave = asyncio.gather(*tasks)
         try:
-            return list(await asyncio.gather(*tasks))
-        except asyncio.CancelledError:
-            # The Main's loop is being cancelled: reap every child before propagating so no
-            # subworker outlives the run.
+            # Dynamic owns worker cancellation and the wait for their cleanup.
+            return list(await (wave if self.dynamic_context is None else asyncio.shield(wave)))
+        except (Exception, asyncio.CancelledError) as error:
+            cancellation = error if isinstance(error, asyncio.CancelledError) else None
+            if self.dynamic_context is None and cancellation is None:
+                raise
             for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-            raise
+                if not task.done():
+                    task.cancel()
+            cleanup = asyncio.gather(*tasks, return_exceptions=True)
+            if self.dynamic_context is None:
+                await cleanup
+                raise
+            if cancellation is None:
+                self._internal_failure = "Dynamic worker wave stopped after an internal error"
+                self.internal_error = {
+                    "type": type(error).__name__,
+                    "message": safe_exception_message(error),
+                }
+            # Hold the same join through repeated parent cancellations. Only the owner above
+            # cancels workers, and this scope cannot exit until their cleanup has finished.
+            while True:
+                try:
+                    results = await asyncio.shield(cleanup)
+                    break
+                except asyncio.CancelledError as parent_cancel:
+                    if cancellation is None:
+                        cancellation = parent_cancel
+            wave.exception()  # Observe the original gather even if its shield was cancelled.
+            outcomes = []
+            for spec, result in zip(specs, results, strict=True):
+                if isinstance(result, ChildOutcome):
+                    outcomes.append(result)
+                    continue
+                child_cancelled = isinstance(result, asyncio.CancelledError)
+                outcomes.append(
+                    ChildOutcome(
+                        key=spec.key,
+                        worker_id=self._worker_id(spec),
+                        profile_id=spec.profile_id,
+                        status=ChildStatus.CANCELLED if child_cancelled else ChildStatus.FAILED,
+                        success=False,
+                        error_code="child_cancelled"
+                        if child_cancelled
+                        else "delegation_internal_error",
+                        error_message=(
+                            "the worker wave was cancelled"
+                            if child_cancelled
+                            else "an internal error stopped the worker wave"
+                        ),
+                    )
+                )
+            if cancellation is not None:
+                self._record_execution(decision, outcomes)
+                raise cancellation from (None if cancellation is error else error)
+            return outcomes
 
     async def _one_child(
         self,
         worker: WorkerInstance,
         spec: DelegatedTaskSpec,
+        view: RenderedContextView | None,
         *,
         gate: asyncio.Semaphore,
         batch_start: float,
@@ -415,10 +663,12 @@ class DelegationService:
             error_code: str | None = None
             error_message: str | None = None
             usage = UsageAttributionHook()
+            budget_hook: RunBudgetHook | None = None
             try:
-                agent = self._build_agent(worker, usage)
+                agent, budget_hook = self._build_agent(worker, usage)
                 result = await asyncio.wait_for(
-                    agent.run(spec.objective), timeout=self.limits.child_timeout_seconds
+                    agent.run(view.user_text if view is not None else spec.objective),
+                    timeout=self.limits.child_timeout_seconds,
                 )
                 success = bool(result.success)
                 stop_reason = result.stop_reason.code if result.stop_reason is not None else None
@@ -450,14 +700,36 @@ class DelegationService:
             except Exception as error:  # noqa: BLE001 - a child failure is data, not control flow
                 status = ChildStatus.FAILED
                 error_code = "child_error"
-                error_message = safe_exception_message(error)
+                error_message = (
+                    safe_exception_message(error)
+                    if self.dynamic_context is None
+                    else "the child could not complete execution"
+                )
             finally:
                 reset_current_task_id(token)
                 self._active_children -= 1
+                if (
+                    self.dynamic_context is not None
+                    and budget_hook is not None
+                    and (reservation := budget_hook.outstanding) is not None
+                ):
+                    await budget_hook.state.write_off(
+                        reservation, reason="Dynamic worker exited with unknown request usage"
+                    )
                 finished = time.perf_counter() - batch_start
 
-            summary = bound_summary(output, self.limits.result_preview_chars)
-            ref_id = self._store_result(spec, worker, output)
+            ref_id = None
+            if self.dynamic_context is None:
+                ref_id = self._store_result(spec, worker, output)
+            elif success:
+                try:
+                    ref_id = self._store_result(spec, worker, output)
+                except (HandoffError, OSError, ContextError, UnicodeError):
+                    status, success = ChildStatus.FAILED, False
+                    error_code = "handoff_publication_failed"
+                    error_message = "completed output could not be published and verified"
+            disclosed_output = output if self.dynamic_context is None or ref_id is not None else ""
+            summary = bound_summary(disclosed_output, self.limits.result_preview_chars)
             # Attribution comes from the hook because AnyCode's usage merge discards cache
             # counters; a child that made no completed request reports zeros, never a guess.
             tokens = {
@@ -478,7 +750,7 @@ class DelegationService:
                 tool_calls=tool_calls,
                 started_offset_ms=round(started * 1000.0, 3),
                 finished_offset_ms=round(finished * 1000.0, 3),
-                output_chars=len(output),
+                output_chars=len(disclosed_output),
                 summary=summary,
                 summary_chars=len(summary),
                 ref_id=ref_id,
@@ -497,6 +769,11 @@ class DelegationService:
             producer_title=f"{spec.key} ({worker.profile.profile_id})",
             content=output,
         )
+        context_ref = (
+            self.dynamic_context.stage_output(worker.worker_id, ref)
+            if self.dynamic_context is not None
+            else None
+        )
         self.handoff_index.record(
             ref_id=ref.ref_id,
             parent_task_id=self.parent_task_id,
@@ -504,12 +781,19 @@ class DelegationService:
             worker_id=worker.worker_id,
             key=spec.key,
         )
+        if self.dynamic_context is not None and context_ref is not None:
+            self.dynamic_context.disclose_output(worker.worker_id, context_ref, ref.ref_id)
         return ref.ref_id
 
     # -- rendering ------------------------------------------------------------
 
     def render(self, batch: DelegationBatch) -> tuple[str, bool]:
-        return render_batch(batch)
+        return render_batch(
+            batch,
+            context_disclosure=(
+                self.dynamic_context.output_disclosure if self.dynamic_context is not None else None
+            ),
+        )
 
     def _static_decision(
         self,
@@ -594,7 +878,7 @@ def bound_summary(output: str, limit: int) -> str:
 def _totals(outcomes: Iterable[ChildOutcome]) -> DelegationTotals:
     items = list(outcomes)
     return DelegationTotals(
-        children_started=len(items),
+        children_started=sum(1 for item in items if item.status is not ChildStatus.DENIED),
         children_completed=sum(1 for item in items if item.status is ChildStatus.COMPLETED),
         children_failed=sum(1 for item in items if item.status is ChildStatus.FAILED),
         children_timed_out=sum(1 for item in items if item.status is ChildStatus.TIMEOUT),
@@ -607,7 +891,11 @@ def _totals(outcomes: Iterable[ChildOutcome]) -> DelegationTotals:
     )
 
 
-def render_batch(batch: DelegationBatch) -> tuple[str, bool]:
+def render_batch(
+    batch: DelegationBatch,
+    *,
+    context_disclosure: Callable[[str], dict[str, Any] | None] | None = None,
+) -> tuple[str, bool]:
     """Render one batch as a bounded JSON tool result.
 
     Three deterministic tiers, so the Main never receives a child transcript by accident:
@@ -618,9 +906,9 @@ def render_batch(batch: DelegationBatch) -> tuple[str, bool]:
     """
 
     tiers = (
-        _payload(batch, tier=1),
-        _payload(batch, tier=2),
-        _payload(batch, tier=3),
+        _payload(batch, tier=1, context_disclosure=context_disclosure),
+        _payload(batch, tier=2, context_disclosure=context_disclosure),
+        _payload(batch, tier=3, context_disclosure=context_disclosure),
     )
     for index, payload in enumerate(tiers):
         text = json.dumps(payload, sort_keys=True, ensure_ascii=False)
@@ -629,12 +917,19 @@ def render_batch(batch: DelegationBatch) -> tuple[str, bool]:
     return text[:MAX_TOOL_RESULT_CHARS], True
 
 
-def _payload(batch: DelegationBatch, *, tier: int) -> dict[str, Any]:
+def _payload(
+    batch: DelegationBatch,
+    *,
+    tier: int,
+    context_disclosure: Callable[[str], dict[str, Any] | None] | None,
+) -> dict[str, Any]:
     children: list[dict[str, Any]] = []
     for child in batch.children:
+        context = context_disclosure(child.worker_id) if context_disclosure is not None else None
+        extra = {"context": context} if context is not None else {}
         if tier == 3:
             children.append(
-                {"key": child.key, "status": child.status.value, "ref_id": child.ref_id}
+                {"key": child.key, "status": child.status.value, "ref_id": child.ref_id, **extra}
             )
             continue
         entry: dict[str, Any] = {
@@ -657,6 +952,7 @@ def _payload(batch: DelegationBatch, *, tier: int) -> dict[str, Any]:
             "ref_id": child.ref_id,
             "error_code": child.error_code,
             "error_message": child.error_message,
+            **extra,
         }
         entry["summary"] = child.summary if tier == 1 else ""
         if tier == 2:

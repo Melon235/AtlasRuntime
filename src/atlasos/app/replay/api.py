@@ -6,11 +6,15 @@ approval resolution and no recovery call: the workbench projects evidence, it ne
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Query
+from fastapi.responses import FileResponse
 
 from atlasos.app.replay.service import ReplayNotConfigured, ReplayService
+
+CASE_EVIDENCE = Path(__file__).resolve().parents[1] / "static" / "replay-cases.json"
 
 
 def create_replay_router(service: ReplayService) -> APIRouter:
@@ -23,6 +27,11 @@ def create_replay_router(service: ReplayService) -> APIRouter:
                 "workbench with --replay-roots or set ATLASOS_REPLAY_ROOTS"
             )
         return service
+
+    @router.get("/cases", response_class=FileResponse)
+    def cases() -> FileResponse:
+        """The curated, sanitized formal case evidence and offline comparison."""
+        return FileResponse(CASE_EVIDENCE, media_type="application/json")
 
     @router.get("/sources")
     def sources() -> dict[str, Any]:

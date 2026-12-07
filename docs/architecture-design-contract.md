@@ -14,8 +14,8 @@ introducing a new `docs/architecture/` directory next to a file already named `a
 | Layer | Question | Authority | Documents |
 |---|---|---|---|
 | **Design Contract** | What is AtlasRuntime, permanently? | this document | this file |
-| **Implementation Status** | What is wired *today*, on which entry point? | source code, verified by audit | `project-status.md`, `runtime-entrypoints.md`, `final-4-architecture-coverage.md` |
-| **Experiment Results** | What has been measured, under which conditions? | frozen run records | `evaluation-summary.md`, `experiments/results/` |
+| **Implementation Status** | What is wired *today*, on which entry point? | source code, verified by audit | `runtime-entrypoints.md`, `product/architecture.md`, source code |
+| **Experiment Results** | What has been measured, under which conditions? | frozen run records | `evaluation.md`, historical records indexed by `archive.md` |
 
 Binding rules:
 
@@ -34,7 +34,7 @@ Binding rules:
 
 **AtlasRuntime — Context-aware and Reliable Agent Runtime.**
 
-AtlasRuntime is a context-aware, reliability-oriented agent runtime built on AnyCode. It addresses:
+AtlasRuntime is a context-aware agent runtime for software engineering, with governed execution, adaptive delegation, and built-in observability. Built on AnyCode 0.9.0, it addresses:
 
 - logical organisation and physical rendering of agent context;
 - context transfer between tasks;
@@ -240,7 +240,7 @@ Public Task / Workflow / Candidate DAG
 
 This is the **target** composition of the design contract. It must not be advertised as already
 fully wired in the current coding app. The actually supported range is an independent audit
-(`docs/final-4-architecture-coverage.md`).
+(current product: `docs/runtime-entrypoints.md`; historical audits: `docs/archive.md`).
 
 ---
 
@@ -262,8 +262,9 @@ mechanism that already exists; prefer adapter → subclass → minimal patch.
 
 ## 8. Sandbox infrastructure boundary
 
-Trusted local OpenSandbox is the standing execution substrate: free, self-hosted, reachable on
-`localhost:8080` from the Windows runtime through WSL2, backed by the local Docker engine.
+Trusted local OpenSandbox is the explicit Sandbox integration. Historical Windows experiments used
+WSL2 and a local Docker engine. A new installation must configure and validate its own deployment;
+the credential-free Workbench presets do not create or contact a Sandbox.
 
 - AtlasRuntime does not implement a container runtime.
 - AtlasRuntime does not buy a commercial sandbox service.

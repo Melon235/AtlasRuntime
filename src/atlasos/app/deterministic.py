@@ -97,7 +97,7 @@ class Script:
     #: transport failure would surface.
     fail_from_request: int | None = None
     #: Seconds to wait before each answer. Zero is the honest default (a scripted provider is
-    #: instant); a demo raises it so a live timeline has something to show.
+    #: instant); an interactive local run raises it so a live timeline has something to show.
     step_delay_seconds: float = 0.0
     requests: list[dict[str, Any]] = field(default_factory=list)
     _cursors: dict[str, int] = field(default_factory=dict)

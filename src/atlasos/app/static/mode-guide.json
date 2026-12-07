@@ -1,0 +1,305 @@
+{
+  "schema_version": 1,
+  "title": "四模式使用指南",
+  "intro": "选择执行组织方式，不选择一张普遍性能排名。AnyCode 0.9.0 提供原生循环、DAG 调度与 Worker 基础；AtlasRuntime 提供 Context、可靠执行与受控委派。",
+  "rules": [
+    "固定流程 → Static",
+    "执行前自动分解 → Planned",
+    "单 Main 可独立完成 → Direct",
+    "执行中发现并委派子任务 → Dynamic"
+  ],
+  "modes": [
+    {
+      "id": "static_dag",
+      "name": "Static DAG",
+      "tagline": "已知流程，固定执行图",
+      "decision": "已知且可重复的任务分解",
+      "decomposition": "用户 / Host",
+      "topology": "执行前固定",
+      "planner": "无独立 Planner",
+      "dynamic": "不支持运行中追加委派",
+      "repeat": "适合稳定重复流程",
+      "context": "任务输入 + 冻结内容绑定；调度依赖不等于正文交付",
+      "cost": "Worker 调用；人工规划成本未计入模型费用",
+      "flow": [
+        "Host DAG",
+        "Validate / Freeze",
+        "Worker DAG",
+        "汇聚结果"
+      ],
+      "inputs": [
+        "固定节点、Objective、依赖、内容绑定和最终节点。",
+        "工具与读写路径由 Host profile 授权；工作流示例和 Coding 图入口不同。"
+      ],
+      "benefits": [
+        "拓扑可控，执行边界清楚。",
+        "便于复现及审查并行分支。"
+      ],
+      "limits": [
+        "需要提前人工分解任务。",
+        "未预见步骤的适应能力有限。"
+      ],
+      "entry": "atlas run \"任务说明\" --mode workflow\natlas web --workbench-fixture <host-fixture.json>",
+      "entryNote": "workflow 使用应用内置研究/评审固定图，不是任意 DAG 文件 CLI。自定义固定 Coding 图通过现有 Workbench 的 Static DAG / Coding 表单和 Host fixture 提交；需已有对应能力授权。",
+      "source": "src/atlasos/app/cli.py:run_task; workbench.py:StaticCodingIntent / _workflow / _graph",
+      "example": "replay-v1-048",
+      "en": {
+        "tagline": "Known workflow, fixed execution graph",
+        "decision": "Known, repeatable task decomposition",
+        "decomposition": "User / Host",
+        "topology": "Fixed before execution",
+        "planner": "No separate Planner",
+        "dynamic": "No runtime delegation",
+        "repeat": "Stable repeated workflows",
+        "context": "Task input + frozen content bindings; scheduling edges do not deliver bodies",
+        "cost": "Worker calls; manual planning is not priced in model costs",
+        "flow": [
+          "Host DAG",
+          "Validate / Freeze",
+          "Worker DAG",
+          "Aggregate result"
+        ],
+        "inputs": [
+          "Fixed nodes, objectives, dependencies, content bindings and final node.",
+          "Host profiles grant tools and paths. Workflow and Coding graph entry points differ."
+        ],
+        "benefits": [
+          "Predictable topology and explicit boundaries.",
+          "Reproducible branches and inspectable parallel structure."
+        ],
+        "limits": [
+          "Requires prior manual decomposition.",
+          "Limited adaptation to unforeseen steps."
+        ],
+        "entryNote": "workflow uses the built-in research/review DAG, not an arbitrary DAG-file CLI. Custom fixed Coding graphs use the Workbench Static DAG / Coding form with a Host fixture and corresponding authorization."
+      }
+    },
+    {
+      "id": "planned_dag",
+      "name": "Planned DAG",
+      "tagline": "先规划，再治理，再执行",
+      "decision": "执行前需要自动形成完整 DAG",
+      "decomposition": "真实 Planner",
+      "topology": "Host 校验后编译冻结",
+      "planner": "额外 Planner 请求",
+      "dynamic": "不自动运行时重规划",
+      "repeat": "适合可提前规划任务；图可能随模型变化",
+      "context": "合法资料目录、精确 Evidence 声明、冻结前驱内容绑定",
+      "cost": "Planner + Worker + 汇总；规划质量存在边界",
+      "flow": [
+        "Planner",
+        "Proposal",
+        "Host Validation",
+        "Compile / Freeze",
+        "Worker DAG",
+        "结果"
+      ],
+      "inputs": [
+        "任务、Host 固定 fixture、资料目录和能力目录。",
+        "节点需声明其必要资料与内容绑定；文件名不是文件正文。"
+      ],
+      "benefits": [
+        "降低人工画图投入。",
+        "执行前审查并发、能力、路径和资料引用。"
+      ],
+      "limits": [
+        "合法但低质量的计划仍可能答错。",
+        "Host 可以拒绝并发或权限不合法的提案。",
+        "WP0 的资料供给验证属于具名评测入口，不意味着每个普通应用任务自动具备同样的资料目录。"
+      ],
+      "entry": "atlas web --workbench-fixture <host-fixture.json>",
+      "entryNote": "打开 Workbench → 新建运行 → Planned DAG → Host 配置的 planned:<snapshot_id>（无工具）或 planned_dag:<snapshot_id>（Coding）profile。只使用 /api/workbench/v1/capabilities 返回的 profile。CLI run 没有 --mode planned_dag。",
+      "source": "src/atlasos/app/workbench.py:default_profiles / PlannedIntent / _graph; planning/run.py",
+      "example": "replay-wp0-075",
+      "en": {
+        "tagline": "Plan, govern, then execute",
+        "decision": "Build a complete plan before execution",
+        "decomposition": "Planner model",
+        "topology": "Compiled and frozen after Host validation",
+        "planner": "Additional Planner request",
+        "dynamic": "No automatic runtime replanning",
+        "repeat": "Preplannable tasks; graphs may vary",
+        "context": "Legal evidence catalog, exact declarations and frozen predecessor bindings",
+        "cost": "Planner + Workers + aggregation; plan quality is bounded",
+        "flow": [
+          "Planner",
+          "Proposal",
+          "Host Validation",
+          "Compile / Freeze",
+          "Worker DAG",
+          "Result"
+        ],
+        "inputs": [
+          "Task, pinned Host fixture, evidence and capability catalogs.",
+          "Nodes must declare required evidence and bindings. A filename is not a file body."
+        ],
+        "benefits": [
+          "Reduces manual graph design.",
+          "Validates concurrency, capabilities, paths and references before execution."
+        ],
+        "limits": [
+          "A legal but poor plan can still answer incorrectly.",
+          "Host may reject proposals violating concurrency or permissions.",
+          "WP0 supply evidence belongs to a named evaluation entry point; ordinary app tasks do not automatically inherit that catalog."
+        ],
+        "entryNote": "Workbench → New run → Planned DAG → Host-configured planned:<snapshot_id> (no tools) or planned_dag:<snapshot_id> (Coding). Use profiles returned by /api/workbench/v1/capabilities. CLI run has no --mode planned_dag."
+      }
+    },
+    {
+      "id": "main_direct",
+      "name": "Main-driven Direct",
+      "tagline": "一个 Main 负责到底",
+      "decision": "一个 Agent 足以完成任务",
+      "decomposition": "Main 自身",
+      "topology": "单 Main 原生执行循环",
+      "planner": "无独立 Planner",
+      "dynamic": "不委派 Worker",
+      "repeat": "适合简单、独立任务",
+      "context": "Main 原生消息历史及工具结果；不宣称全部经过 Context Builder",
+      "cost": "无需 Planner / Worker 协调；仍计多轮 Main 与工具交互",
+      "flow": [
+        "Main",
+        "模型 / 工具轮次",
+        "最终结果"
+      ],
+      "inputs": [
+        "任务说明、已注册 workspace、Host 预算和轮数限制。",
+        "需要写文件时仍适用既有路径权限和补丁审查。"
+      ],
+      "benefits": [
+        "路径简单，协调开销少。",
+        "不需要预先设计任务图。"
+      ],
+      "limits": [
+        "复杂任务理解与状态维护集中于 Main。",
+        "没有 Worker 并行分工；质量不作保证。"
+      ],
+      "entry": "atlas run \"任务说明\" --mode main_direct --workspace <registered-workspace> --max-turns 12 --budget 30000",
+      "entryNote": "需要已注册 workspace 和有效 Host/Provider 配置。此处只是命令说明；点击示例只读，不调用模型或 Sandbox。",
+      "source": "src/atlasos/app/cli.py:run_task; app/main_driven.py:run_goal",
+      "example": "replay-v1-004",
+      "en": {
+        "tagline": "One Main carries the task",
+        "decision": "A single Agent can complete the task",
+        "decomposition": "Main",
+        "topology": "Single native Main loop",
+        "planner": "No separate Planner",
+        "dynamic": "No worker delegation",
+        "repeat": "Simple independent tasks",
+        "context": "Native Main message history and tool results; not all input uses Context Builder",
+        "cost": "No Planner/Worker coordination; Main/tool turns still cost requests",
+        "flow": [
+          "Main",
+          "Model / tool turns",
+          "Final result"
+        ],
+        "inputs": [
+          "Task, registered workspace, Host budget and turn limits.",
+          "File writes retain existing path permissions and patch review."
+        ],
+        "benefits": [
+          "Simple execution path with less coordination.",
+          "No task graph design required."
+        ],
+        "limits": [
+          "Main holds task interpretation and execution state.",
+          "No parallel worker division; quality is not guaranteed."
+        ],
+        "entryNote": "Requires a registered workspace and valid Host/Provider configuration. Commands here are documentation; Replay buttons call neither models nor Sandbox."
+      }
+    },
+    {
+      "id": "main_dynamic",
+      "name": "Main-driven Dynamic",
+      "tagline": "按需提出委派，Host 决定准入",
+      "decision": "执行中发现子问题并按需委派",
+      "decomposition": "Main 提案 + DelegationRouter 准入",
+      "topology": "按轮次逐步形成",
+      "planner": "无独立 Planner，Main 可多次决策",
+      "dynamic": "有限轮次及受控并行 Worker",
+      "repeat": "适合部分未知任务；路径可能变化",
+      "context": "Main 原生历史；Worker 显式选择、授权、精确解析与交接",
+      "cost": "Main 历史、工具描述、Worker 与汇总带来额外输入和调用",
+      "flow": [
+        "Main",
+        "Delegation proposal",
+        "Router",
+        "Worker wave / direct",
+        "Handoff",
+        "Main 后续决策"
+      ],
+      "inputs": [
+        "任务、Host workspace/profile、委派上限和预算。",
+        "Main 仅能选择已披露的上下文引用。"
+      ],
+      "benefits": [
+        "可根据已得到的信息决定后续步骤。",
+        "支持按需分工与有限并行。"
+      ],
+      "limits": [
+        "Router 可以拒绝委派，Dynamic 也可能全程直接作答。",
+        "第二次 Main 决策不等于第二轮 Worker。",
+        "不支持无限递归委派；收益取决于任务。"
+      ],
+      "entry": "atlas run \"任务说明\" --mode main_dynamic --workspace <registered-workspace> --max-turns 12 --budget 30000",
+      "entryNote": "真实 Worker 启动和并发以实际记录为准。历史资源差异不是通用性能排名，也不证明 Context 净成本收益。",
+      "source": "src/atlasos/app/cli.py:run_task; app/main_driven.py; workers/routing.py",
+      "example": "replay-v1-018",
+      "en": {
+        "tagline": "Propose delegation; Host decides admission",
+        "decision": "Discover subtasks and delegate as needed",
+        "decomposition": "Main proposal + DelegationRouter admission",
+        "topology": "Forms incrementally by round",
+        "planner": "No separate Planner; Main may decide repeatedly",
+        "dynamic": "Bounded waves and controlled parallel workers",
+        "repeat": "Partially unknown tasks; paths may vary",
+        "context": "Native Main history; Worker selection, grants, exact resolution and handoff",
+        "cost": "Main history, tool descriptions, Workers and aggregation add input and calls",
+        "flow": [
+          "Main",
+          "Delegation proposal",
+          "Router",
+          "Worker wave / direct",
+          "Handoff",
+          "Next Main decision"
+        ],
+        "inputs": [
+          "Task, Host workspace/profile, delegation limits and budget.",
+          "Main can select only disclosed Context references."
+        ],
+        "benefits": [
+          "Choose subsequent steps using earlier results.",
+          "On-demand division and bounded parallelism."
+        ],
+        "limits": [
+          "Router may refuse; Dynamic can stay direct throughout.",
+          "A second Main decision is not a second Worker wave.",
+          "No unbounded recursive delegation; benefits depend on the task."
+        ],
+        "entryNote": "Actual records establish Worker starts and concurrency. Historical cost differences are not a universal ranking or evidence of net Context cost savings."
+      }
+    }
+  ],
+  "limits": [
+    "本页只读，不自动推荐或启动模式。",
+    "历史例子不是随机 holdout；V1 / V2 均为 STOPPED 批次。",
+    "SDK bytes 不能冒充 Token 或费用；请求耗时之和不是 Run 端到端耗时。",
+    "独立 Oracle、Context 净收益、完整同版本矩阵的缺口保留。"
+  ],
+  "en": {
+    "title": "Four-mode guide",
+    "intro": "Choose an execution structure, not a universal performance ranking. AnyCode 0.9.0 provides the native loop, DAG scheduler and workers; AtlasRuntime adds Context Engineering, Reliable Execution and governed delegation.",
+    "rules": [
+      "Known fixed workflow → Static",
+      "Decompose before execution → Planned",
+      "One Main can complete the task → Direct",
+      "Discover and delegate subtasks during execution → Dynamic"
+    ],
+    "limits": [
+      "Read-only guidance; choosing an example never starts a run.",
+      "Historical examples are not random holdouts. V1 and V2 are STOPPED batches.",
+      "SDK bytes are not tokens or cost. Summed request duration is not end-to-end run duration.",
+      "A complete same-version matrix and net Context resource benefits remain unproven."
+    ]
+  }
+}

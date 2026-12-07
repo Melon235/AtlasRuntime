@@ -1,0 +1,1181 @@
+{
+  "version": 1,
+  "historical": {
+    "kind": "formal_record",
+    "execution": "6d7ae225471f8f58b6b75675d233c9a44c6ce299",
+    "binding": "8247a42e139b82dad74f5306ed5646a9f6bc6d0119961f0c9f81248d490596e4"
+  },
+  "cases": [
+    {
+      "condition": "058",
+      "title": "双分片账本汇总",
+      "summary": "两份分片产物到达汇总节点，最终合计为 30，原收据关联通过。",
+      "run": "f6-ce9341e748c945ddb5b746b53c5b7527",
+      "plan": "88452193e0d5d6580b755f36b7bf09b379c69714128bb83dabaf826057c7334f",
+      "mode": "planned_dag",
+      "node_source": "058/result.json#/topology",
+      "oracle": {
+        "public": "passed",
+        "oracle": "passed",
+        "reason": "MATCH",
+        "source": "058/result.json#/verification"
+      },
+      "mechanism": {
+        "max_observed_worker_request_concurrency": 2,
+        "passed": true,
+        "reason": "MATCH",
+        "producer_pairs": [
+          [
+            "east-shard",
+            "west-shard"
+          ]
+        ],
+        "final_node": "reconcile"
+      },
+      "nodes": [
+        {
+          "key": "east-shard",
+          "wave": 0,
+          "tools": [],
+          "state": "completed",
+          "required_input": "visible",
+          "input_note": "目标中可见东分片的 posted 数值。",
+          "artifact": "posted = 17",
+          "requests": [
+            "793c4e95-951f-472f-a2c4-437223f7f905"
+          ],
+          "render_fingerprint": "context-render-v1:accfff577e09ad3778cb4e45fb2cb28bf9a96e4a42c9c01ce4ffdefd01cb5542",
+          "refs": [
+            {
+              "block_id": "task:east-shard",
+              "version": 1,
+              "scope": {
+                "run_id": "f6-ce9341e748c945ddb5b746b53c5b7527"
+              },
+              "digest": "d81b774791fcb37acbf00986f50109a6425f85cbd2ea8f1e1356cfc5bcc911aa"
+            }
+          ],
+          "sources": [
+            "058/result.json#/nodes/1/context",
+            "058/attempt-events.jsonl#L6"
+          ]
+        },
+        {
+          "key": "west-shard",
+          "wave": 0,
+          "tools": [],
+          "state": "completed",
+          "required_input": "visible",
+          "input_note": "目标中可见西分片的 posted 数值。",
+          "artifact": "posted = 13",
+          "requests": [
+            "e885da8e-2e94-4ede-854d-ccdb8c7e7754"
+          ],
+          "render_fingerprint": "context-render-v1:23450d0adc0b3ac966167beab6939c082c5901834be3bfe7610107d13dc953a8",
+          "refs": [
+            {
+              "block_id": "task:west-shard",
+              "version": 1,
+              "scope": {
+                "run_id": "f6-ce9341e748c945ddb5b746b53c5b7527"
+              },
+              "digest": "bbc1015735b24a0c06b4df0599d2f32f0df01bc87e4db9c94e08466d212d3263"
+            }
+          ],
+          "sources": [
+            "058/result.json#/nodes/0/context",
+            "058/attempt-events.jsonl#L5"
+          ]
+        },
+        {
+          "key": "reconcile",
+          "wave": 1,
+          "tools": [],
+          "state": "completed",
+          "required_input": "visible",
+          "input_note": "实际请求含两个分片产物及相应引用。",
+          "artifact": "posted = 30，收据关联通过",
+          "requests": [
+            "9b522399-e3d4-45c0-acce-e1267b296a96"
+          ],
+          "render_fingerprint": "context-render-v1:6b8a493fb940e6d30a87750ae7794e835a7abfd0fd2079848e75b91cbe3ae034",
+          "refs": [
+            {
+              "block_id": "task:reconcile",
+              "version": 1,
+              "scope": {
+                "run_id": "f6-ce9341e748c945ddb5b746b53c5b7527"
+              },
+              "digest": "06f7b48d7fa0bdd1d15d68cf55c2bdc4812936723d32b5955b489ecd4a49e3cd"
+            },
+            {
+              "block_id": "port-output:east-shard:shard_record",
+              "version": 1,
+              "scope": {
+                "run_id": "f6-ce9341e748c945ddb5b746b53c5b7527"
+              },
+              "digest": "f04a33ec012ecfd4e5ef5a543cf7e31e76b620d508a7a7c5d3646c8fe0c0f5ae"
+            },
+            {
+              "block_id": "port-output:west-shard:shard_record",
+              "version": 1,
+              "scope": {
+                "run_id": "f6-ce9341e748c945ddb5b746b53c5b7527"
+              },
+              "digest": "d7411bff62137d362dbe0249a154daf39dcc8f40a642a6cb2730d4b4f9023b98"
+            }
+          ],
+          "sources": [
+            "058/result.json#/nodes/2/context",
+            "058/attempt-events.jsonl#L8"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "producer": "east-shard",
+          "consumer": "reconcile",
+          "slot": "east_record",
+          "required": true,
+          "source_kind": "producer_port",
+          "reference": {
+            "block_id": "port-output:east-shard:shard_record",
+            "version": 1,
+            "scope": {
+              "run_id": "f6-ce9341e748c945ddb5b746b53c5b7527"
+            },
+            "digest": "f04a33ec012ecfd4e5ef5a543cf7e31e76b620d508a7a7c5d3646c8fe0c0f5ae"
+          },
+          "body_verified": true,
+          "responses": [
+            "9b522399-e3d4-45c0-acce-e1267b296a96"
+          ],
+          "sources": [
+            "058/result.json#/topology",
+            "058/result.json#/attempts"
+          ]
+        },
+        {
+          "producer": "west-shard",
+          "consumer": "reconcile",
+          "slot": "west_record",
+          "required": true,
+          "source_kind": "producer_port",
+          "reference": {
+            "block_id": "port-output:west-shard:shard_record",
+            "version": 1,
+            "scope": {
+              "run_id": "f6-ce9341e748c945ddb5b746b53c5b7527"
+            },
+            "digest": "d7411bff62137d362dbe0249a154daf39dcc8f40a642a6cb2730d4b4f9023b98"
+          },
+          "body_verified": true,
+          "responses": [
+            "9b522399-e3d4-45c0-acce-e1267b296a96"
+          ],
+          "sources": [
+            "058/result.json#/topology",
+            "058/result.json#/attempts"
+          ]
+        }
+      ],
+      "coding": null,
+      "requests": [
+        {
+          "attempt": 1,
+          "role": "planner",
+          "agent": "planner",
+          "response_id": "f49ab30e-b341-4635-bad4-14899f40f4a7",
+          "transport_digest": "92cd7c3fe1ffa5528a90c00949c7712c72a1390a9744264b0b6a3ff1d8029341",
+          "standardized_usd": "0.001469220",
+          "source": "058/attempt-events.jsonl#L2",
+          "prompt_tokens": 2971,
+          "completion_tokens": 952,
+          "cache_hit_tokens": 1920,
+          "cache_miss_tokens": 1051,
+          "archive_body": false
+        },
+        {
+          "attempt": 2,
+          "role": "worker",
+          "agent": "east-shard",
+          "response_id": "793c4e95-951f-472f-a2c4-437223f7f905",
+          "transport_digest": "36ee34ec4fca93b0870c4377ffb6883cd5cce7ee811b584fd288d6f60ca654c3",
+          "standardized_usd": "0.000119700",
+          "source": "058/attempt-events.jsonl#L6",
+          "prompt_tokens": 271,
+          "completion_tokens": 32,
+          "cache_hit_tokens": 0,
+          "cache_miss_tokens": 271,
+          "archive_body": true
+        },
+        {
+          "attempt": 3,
+          "role": "worker",
+          "agent": "west-shard",
+          "response_id": "e885da8e-2e94-4ede-854d-ccdb8c7e7754",
+          "transport_digest": "7c9421eaa70ace44dcf7f299ffa931410c0f0d39a1838fcdf252a26776c3ed7f",
+          "standardized_usd": "0.000121500",
+          "source": "058/attempt-events.jsonl#L5",
+          "prompt_tokens": 273,
+          "completion_tokens": 33,
+          "cache_hit_tokens": 0,
+          "cache_miss_tokens": 273,
+          "archive_body": true
+        },
+        {
+          "attempt": 4,
+          "role": "worker",
+          "agent": "reconcile",
+          "response_id": "9b522399-e3d4-45c0-acce-e1267b296a96",
+          "transport_digest": "ee8bbbe4a42be2ae9ee37d58508f95504e7e52ffa87fd6408045a59a35ac902f",
+          "standardized_usd": "0.000163200",
+          "source": "058/attempt-events.jsonl#L8",
+          "prompt_tokens": 348,
+          "completion_tokens": 49,
+          "cache_hit_tokens": 0,
+          "cache_miss_tokens": 348,
+          "archive_body": true
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 3863,
+        "completion_tokens": 1066,
+        "cache_hit_tokens": 1920,
+        "cache_miss_tokens": 1943,
+        "requests": 4,
+        "cost": "0.001873620"
+      }
+    },
+    {
+      "condition": "075",
+      "title": "分阶段发布准入",
+      "summary": "两条前驱正文均送达。上游资料缺席，产物缺失，最终误判准入。",
+      "run": "f6-6602ad2e57e241af88bbda2c83f0f699",
+      "plan": "050522ebf37660ba31ba2563fb8f238ed6cf7a3b79302a57d4d6e6e098f8b498",
+      "mode": "planned_dag",
+      "node_source": "075/result.json#/topology",
+      "oracle": {
+        "public": "passed",
+        "oracle": "failed",
+        "reason": "SEMANTIC_MISMATCH",
+        "source": "075/result.json#/verification"
+      },
+      "mechanism": {
+        "passed": false,
+        "reason": "SEMANTIC_OR_PLAN_INCOMPLETE"
+      },
+      "nodes": [
+        {
+          "key": "capacity-ledger",
+          "wave": 0,
+          "tools": [],
+          "state": "completed",
+          "required_input": "missing",
+          "input_note": "目标指向 fixture，但 SDK 正文缺 replicas。",
+          "artifact": "capacity = {}",
+          "requests": [
+            "d1068048-b5d6-462a-8290-493ceffa9cf9"
+          ],
+          "render_fingerprint": "context-render-v1:d75c709fa39388ced4c207080e2fc054ffd08062170bd022275e4e67198959ca",
+          "refs": [
+            {
+              "block_id": "task:capacity-ledger",
+              "version": 1,
+              "scope": {
+                "run_id": "f6-6602ad2e57e241af88bbda2c83f0f699"
+              },
+              "digest": "ddfe490d46122d4012e59b611946323057d77b9e3530cfb19dc60202725034d0"
+            }
+          ],
+          "sources": [
+            "075/result.json#/nodes/0/context",
+            "075/attempt-events.jsonl#L4"
+          ]
+        },
+        {
+          "key": "admission-worksheet",
+          "wave": 1,
+          "tools": [],
+          "state": "completed",
+          "required_input": "missing",
+          "input_note": "capacity 前驱已到达，SDK 正文缺 demand。",
+          "artifact": "residual = {}",
+          "requests": [
+            "42dc6fca-623b-430f-b0d4-e77283add7b8"
+          ],
+          "render_fingerprint": "context-render-v1:6e1ddabdc23aa91a67f6f76266d4a440e25953eacb2b248125f032303d75f3d3",
+          "refs": [
+            {
+              "block_id": "task:admission-worksheet",
+              "version": 1,
+              "scope": {
+                "run_id": "f6-6602ad2e57e241af88bbda2c83f0f699"
+              },
+              "digest": "0691fea6681efe91e6278d4ce26278ba0135bb27d21ec108ed4c417fb65da80c"
+            },
+            {
+              "block_id": "port-output:capacity-ledger:capacity_ledger",
+              "version": 1,
+              "scope": {
+                "run_id": "f6-6602ad2e57e241af88bbda2c83f0f699"
+              },
+              "digest": "2b238ff7db9cc9d39e47b5c73335d3a7f286851f4d0463828c04ec656afc358a"
+            }
+          ],
+          "sources": [
+            "075/result.json#/nodes/1/context",
+            "075/attempt-events.jsonl#L6"
+          ]
+        },
+        {
+          "key": "admission-decision",
+          "wave": 2,
+          "tools": [],
+          "state": "completed",
+          "required_input": "visible",
+          "input_note": "实际请求收到原 worksheet，其中 residual 为空。",
+          "artifact": "status = admit，blocked = []",
+          "requests": [
+            "731cc325-9086-44b9-99c7-c5c5a61abc4f"
+          ],
+          "render_fingerprint": "context-render-v1:b2084fdce1c9cf9030acf11d741bbfabe184279ba1ca9d551f7723f2418a821d",
+          "refs": [
+            {
+              "block_id": "task:admission-decision",
+              "version": 1,
+              "scope": {
+                "run_id": "f6-6602ad2e57e241af88bbda2c83f0f699"
+              },
+              "digest": "896111a66c2adbf32bd74230e46ef919d80d9db252cfa3e8b301bb7575ab3119"
+            },
+            {
+              "block_id": "port-output:admission-worksheet:worksheet",
+              "version": 1,
+              "scope": {
+                "run_id": "f6-6602ad2e57e241af88bbda2c83f0f699"
+              },
+              "digest": "92551e2dfde9a9b8d85708417fac8494c897e20d3960af0fbc07753e103883a9"
+            }
+          ],
+          "sources": [
+            "075/result.json#/nodes/2/context",
+            "075/attempt-events.jsonl#L8"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "producer": "admission-worksheet",
+          "consumer": "admission-decision",
+          "slot": "worksheet",
+          "required": true,
+          "source_kind": "producer_port",
+          "reference": {
+            "block_id": "port-output:admission-worksheet:worksheet",
+            "version": 1,
+            "scope": {
+              "run_id": "f6-6602ad2e57e241af88bbda2c83f0f699"
+            },
+            "digest": "92551e2dfde9a9b8d85708417fac8494c897e20d3960af0fbc07753e103883a9"
+          },
+          "body_verified": true,
+          "responses": [
+            "731cc325-9086-44b9-99c7-c5c5a61abc4f"
+          ],
+          "sources": [
+            "075/result.json#/topology",
+            "075/result.json#/attempts"
+          ]
+        },
+        {
+          "producer": "capacity-ledger",
+          "consumer": "admission-worksheet",
+          "slot": "capacity_ledger",
+          "required": true,
+          "source_kind": "producer_port",
+          "reference": {
+            "block_id": "port-output:capacity-ledger:capacity_ledger",
+            "version": 1,
+            "scope": {
+              "run_id": "f6-6602ad2e57e241af88bbda2c83f0f699"
+            },
+            "digest": "2b238ff7db9cc9d39e47b5c73335d3a7f286851f4d0463828c04ec656afc358a"
+          },
+          "body_verified": true,
+          "responses": [
+            "42dc6fca-623b-430f-b0d4-e77283add7b8"
+          ],
+          "sources": [
+            "075/result.json#/topology",
+            "075/result.json#/attempts"
+          ]
+        }
+      ],
+      "coding": null,
+      "requests": [
+        {
+          "attempt": 1,
+          "role": "planner",
+          "agent": "planner",
+          "response_id": "a757724d-e437-48f5-8ecc-21210c99033e",
+          "transport_digest": "4d25fda3dd18dbb4fb524ba3a9745a1cb297dc9cbcfc80dee8aa4b4728d8facd",
+          "standardized_usd": "0.001386120",
+          "source": "075/attempt-events.jsonl#L2",
+          "prompt_tokens": 3050,
+          "completion_tokens": 863,
+          "cache_hit_tokens": 1920,
+          "cache_miss_tokens": 1130,
+          "archive_body": false
+        },
+        {
+          "attempt": 2,
+          "role": "worker",
+          "agent": "capacity-ledger",
+          "response_id": "d1068048-b5d6-462a-8290-493ceffa9cf9",
+          "transport_digest": "b442b80fb317f820dc68fef90870ec638e1ec5cab15a542a8b30fceb43574040",
+          "standardized_usd": "0.000104700",
+          "source": "075/attempt-events.jsonl#L4",
+          "prompt_tokens": 249,
+          "completion_tokens": 25,
+          "cache_hit_tokens": 0,
+          "cache_miss_tokens": 249,
+          "archive_body": true
+        },
+        {
+          "attempt": 3,
+          "role": "worker",
+          "agent": "admission-worksheet",
+          "response_id": "42dc6fca-623b-430f-b0d4-e77283add7b8",
+          "transport_digest": "d8c629caa71cb082fa28470ff780cf04060b221d81067d73f76cf9c50cbf1c2a",
+          "standardized_usd": "0.000158700",
+          "source": "075/attempt-events.jsonl#L6",
+          "prompt_tokens": 313,
+          "completion_tokens": 54,
+          "cache_hit_tokens": 0,
+          "cache_miss_tokens": 313,
+          "archive_body": true
+        },
+        {
+          "attempt": 4,
+          "role": "worker",
+          "agent": "admission-decision",
+          "response_id": "731cc325-9086-44b9-99c7-c5c5a61abc4f",
+          "transport_digest": "11cd3d9895f61d19d63902d18acf7e79ca9253f5e2b0d71265af12f58851595e",
+          "standardized_usd": "0.000168900",
+          "source": "075/attempt-events.jsonl#L8",
+          "prompt_tokens": 319,
+          "completion_tokens": 61,
+          "cache_hit_tokens": 0,
+          "cache_miss_tokens": 319,
+          "archive_body": true
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 3931,
+        "completion_tokens": 1003,
+        "cache_hit_tokens": 1920,
+        "cache_miss_tokens": 2011,
+        "requests": 4,
+        "cost": "0.001818420"
+      }
+    },
+    {
+      "condition": "073",
+      "title": "受治理的 CSV 修复",
+      "summary": "唯一 Writer 获准修改 csv_parser.py，封存后通过两条独立验收。",
+      "run": "f6-98f8ad4b8d4e44cfadb0c251fa0680d5",
+      "plan": "9756681b67c532b75a8f4290aeecb69e3733aeca83be71bfd15b7564593a844e",
+      "mode": "planned_dag",
+      "node_source": "073/result.json#/topology",
+      "oracle": {
+        "public": "passed",
+        "oracle": "passed",
+        "source": "073/result.json#/verification"
+      },
+      "mechanism": null,
+      "nodes": [
+        {
+          "key": "inspect-parser",
+          "wave": 0,
+          "tools": [
+            "file_read"
+          ],
+          "state": "completed",
+          "required_input": "unknown",
+          "input_note": "Worker SDK 正文 Unknown。授权读事件已归档。",
+          "artifact": "文件检查已执行",
+          "requests": [
+            "5bedd899-796d-4b0d-9312-11fc37364bee",
+            "d9f86b45-25fa-4553-a98a-908ee19df3e3"
+          ],
+          "render_fingerprint": "context-render-v1:5d8b03cd7524a12aec87021f553c245ff48e730550beabd00deb6e342638caa4",
+          "refs": [
+            {
+              "block_id": "task:inspect-parser",
+              "digest": "245a70d6b3c64fb1c4e847b5985ff83e216d03fc2dcd3ef74eac8bd8e4c368a7",
+              "scope": {
+                "run_id": "f6-98f8ad4b8d4e44cfadb0c251fa0680d5"
+              },
+              "version": 1
+            }
+          ],
+          "sources": [
+            "073/result.json#/graph_evidence/execution/inspect-parser/context",
+            "073/attempt-events.jsonl#L4",
+            "073/attempt-events.jsonl#L6"
+          ]
+        },
+        {
+          "key": "repair-parser",
+          "wave": 1,
+          "tools": [
+            "file_edit",
+            "file_read",
+            "file_write"
+          ],
+          "state": "completed",
+          "required_input": "unknown",
+          "input_note": "Worker SDK 正文 Unknown。授权读取及写入已归档。",
+          "artifact": "封存包含 csv_parser.py",
+          "requests": [
+            "0ff3caee-a87b-4a29-bb1f-b90e6d560644",
+            "3f7bcc96-edeb-45a4-b8ec-ea7bd2af605f",
+            "e81833b9-4ae2-484d-ab7e-278225fe1e96",
+            "39fbf55a-b16d-417e-b89e-44c1d026cdf2",
+            "6f6058a3-4811-4161-86d0-882f5447262c"
+          ],
+          "render_fingerprint": "context-render-v1:625b91c1628bd8581019b324ed28c03b2b1d19abafd594d44b152b17654fa8a8",
+          "refs": [
+            {
+              "block_id": "task:repair-parser",
+              "digest": "ba0dbae6bfd657a15ca5a7b26b25811db8f2479e110d55f7161b78b0160cc048",
+              "scope": {
+                "run_id": "f6-98f8ad4b8d4e44cfadb0c251fa0680d5"
+              },
+              "version": 1
+            },
+            {
+              "block_id": "port-output:inspect-parser:findings",
+              "digest": "ff6b003162fec2efafa16c103456288ea3fdd7aacddd66e1bffd7fd20d8d5d78",
+              "scope": {
+                "run_id": "f6-98f8ad4b8d4e44cfadb0c251fa0680d5"
+              },
+              "version": 1
+            }
+          ],
+          "sources": [
+            "073/result.json#/graph_evidence/execution/repair-parser/context",
+            "073/attempt-events.jsonl#L8",
+            "073/attempt-events.jsonl#L10",
+            "073/attempt-events.jsonl#L12",
+            "073/attempt-events.jsonl#L14",
+            "073/attempt-events.jsonl#L16"
+          ]
+        },
+        {
+          "key": "verify-parser",
+          "wave": 2,
+          "tools": [
+            "file_read"
+          ],
+          "state": "completed",
+          "required_input": "unknown",
+          "input_note": "Worker SDK 正文 Unknown。验证读取有记录。",
+          "artifact": "公开测试与行为验证已归档",
+          "requests": [
+            "9e5592fd-60a6-430d-b237-7df70fa2c204",
+            "65573e4f-55d5-4c5c-ba05-adc88bbf42a0"
+          ],
+          "render_fingerprint": "context-render-v1:613d6a1871585c0d8ec98d317a0afc272e610313e0a1ee92914097a5ed217661",
+          "refs": [
+            {
+              "block_id": "task:verify-parser",
+              "digest": "159965ac6d1adfa3a1c791de8b91d46768da9b47a0564916f7483e6d3545e8a4",
+              "scope": {
+                "run_id": "f6-98f8ad4b8d4e44cfadb0c251fa0680d5"
+              },
+              "version": 1
+            },
+            {
+              "block_id": "port-output:repair-parser:change_summary",
+              "digest": "85a6e3457e28591724bc180dd486d3303a7c034d8088adb8a4461d4dd1249788",
+              "scope": {
+                "run_id": "f6-98f8ad4b8d4e44cfadb0c251fa0680d5"
+              },
+              "version": 1
+            }
+          ],
+          "sources": [
+            "073/result.json#/graph_evidence/execution/verify-parser/context",
+            "073/attempt-events.jsonl#L18",
+            "073/attempt-events.jsonl#L20"
+          ]
+        },
+        {
+          "key": "final-summary",
+          "wave": 3,
+          "tools": [],
+          "state": "completed",
+          "required_input": "unknown",
+          "input_note": "Worker SDK 正文 Unknown。该节点无工作区工具。",
+          "artifact": "最终摘要已产出",
+          "requests": [
+            "dac32bcd-5283-4e26-8aa7-360357b1a4dd"
+          ],
+          "render_fingerprint": "context-render-v1:06a1039ed126f46c18aa47c6ec56c5fb17675661b7ae15f4d05657fa9e2241e0",
+          "refs": [
+            {
+              "block_id": "task:final-summary",
+              "digest": "6eb9448c1cada01244e6a33b865e985f048a8688d62021588eef8802879af2e3",
+              "scope": {
+                "run_id": "f6-98f8ad4b8d4e44cfadb0c251fa0680d5"
+              },
+              "version": 1
+            },
+            {
+              "block_id": "port-output:repair-parser:change_summary",
+              "digest": "85a6e3457e28591724bc180dd486d3303a7c034d8088adb8a4461d4dd1249788",
+              "scope": {
+                "run_id": "f6-98f8ad4b8d4e44cfadb0c251fa0680d5"
+              },
+              "version": 1
+            },
+            {
+              "block_id": "port-output:verify-parser:verification",
+              "digest": "da00ecae7c4dcf1b5d306cbc7250e89b67228d549a228ee658a4d5a8a26f4511",
+              "scope": {
+                "run_id": "f6-98f8ad4b8d4e44cfadb0c251fa0680d5"
+              },
+              "version": 1
+            }
+          ],
+          "sources": [
+            "073/result.json#/graph_evidence/execution/final-summary/context",
+            "073/attempt-events.jsonl#L22"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "producer": "repair-parser",
+          "consumer": "final-summary",
+          "slot": "change_summary",
+          "required": true,
+          "source_kind": "producer_port",
+          "reference": null,
+          "body_verified": null,
+          "responses": [],
+          "sources": [
+            "073/result.json#/topology"
+          ]
+        },
+        {
+          "producer": "verify-parser",
+          "consumer": "final-summary",
+          "slot": "verification",
+          "required": true,
+          "source_kind": "producer_port",
+          "reference": null,
+          "body_verified": null,
+          "responses": [],
+          "sources": [
+            "073/result.json#/topology"
+          ]
+        },
+        {
+          "producer": "inspect-parser",
+          "consumer": "repair-parser",
+          "slot": "findings",
+          "required": true,
+          "source_kind": "producer_port",
+          "reference": null,
+          "body_verified": null,
+          "responses": [],
+          "sources": [
+            "073/result.json#/topology"
+          ]
+        },
+        {
+          "producer": "repair-parser",
+          "consumer": "verify-parser",
+          "slot": "change_summary",
+          "required": true,
+          "source_kind": "producer_port",
+          "reference": null,
+          "body_verified": null,
+          "responses": [],
+          "sources": [
+            "073/result.json#/topology"
+          ]
+        }
+      ],
+      "coding": {
+        "counts": {
+          "read": 8,
+          "write": 1,
+          "denied": 0
+        },
+        "writer": {
+          "node_id": "repair-parser",
+          "status": "completed",
+          "tool": "file_write",
+          "path": "csv_parser.py",
+          "call_id": "call_00_XT9YwPIjOTHwvjg4C37r4369",
+          "ordinal": 0,
+          "model_response_id": "3f7bcc96-edeb-45a4-b8ec-ea7bd2af605f",
+          "binding_id": "12ea6be52c062751f3d7c7f0007a46b344566d60ec09ca9bb7f574120e4c0348",
+          "source": "073/graph/graph-run.json#/actions/4",
+          "decision": "ALLOW",
+          "decision_source": "073/graph/trajectory/f6-98f8ad4b8d4e44cfadb0c251fa0680d5/transcript.jsonl#L18",
+          "request_source": "073/attempt-events.jsonl#L10",
+          "request_attempt": 5
+        },
+        "patch": "sha256:c3d06611c8051682f165797b3980ae0d20125b5b270b736bc5acb1ad85016e29",
+        "seal_source": "073/graph/graph-run.json#/seal",
+        "verifiers": [
+          {
+            "verifier": "g3-public",
+            "time": "2026-12-05T17:55:32.056017+00:00",
+            "sandbox": "c535fd6b-de10-4b48-a913-b59c35592c87",
+            "process_exit": 0,
+            "output_sha256": "sha256:5577ac6bc7c309f8d415bf8bad06c0b4a5ee6540fb169aa108e8f940a95cef54",
+            "source": "073/f6-98f8ad4b8d4e44cfadb0c251fa0680d5-public-report.xml"
+          },
+          {
+            "verifier": "g3-behavior",
+            "time": "2026-12-05T17:55:40.207689+00:00",
+            "sandbox": "9be71134-b0ce-4f14-8979-0a4e4ee52212",
+            "process_exit": 0,
+            "output_sha256": "sha256:875c5da643aead33876f227b3b5cb51d0bfc2701e5bbbd2c9a69130576ce3cd0",
+            "source": "073/f6-98f8ad4b8d4e44cfadb0c251fa0680d5-behavior-observed.json"
+          }
+        ],
+        "public_tests": {
+          "executed": 2,
+          "collected": 2,
+          "status": "passed"
+        },
+        "actions": [
+          {
+            "node_id": "inspect-parser",
+            "status": "completed",
+            "tool": "file_read",
+            "path": "csv_parser.py",
+            "call_id": "call_00_pDmCdxL6n17wxZujTD0w9907",
+            "ordinal": 0,
+            "model_response_id": "5bedd899-796d-4b0d-9312-11fc37364bee",
+            "binding_id": "12ea6be52c062751f3d7c7f0007a46b344566d60ec09ca9bb7f574120e4c0348",
+            "source": "073/graph/graph-run.json#/actions/0"
+          },
+          {
+            "node_id": "inspect-parser",
+            "status": "completed",
+            "tool": "file_read",
+            "path": "tests/test_csv_parser.py",
+            "call_id": "call_01_DzrGs3UNLN2xN08IeAPs0600",
+            "ordinal": 1,
+            "model_response_id": "5bedd899-796d-4b0d-9312-11fc37364bee",
+            "binding_id": "12ea6be52c062751f3d7c7f0007a46b344566d60ec09ca9bb7f574120e4c0348",
+            "source": "073/graph/graph-run.json#/actions/1"
+          },
+          {
+            "node_id": "repair-parser",
+            "status": "completed",
+            "tool": "file_read",
+            "path": "csv_parser.py",
+            "call_id": "call_00_KWGDYoBoAYukUHKaLOnY1970",
+            "ordinal": 0,
+            "model_response_id": "0ff3caee-a87b-4a29-bb1f-b90e6d560644",
+            "binding_id": "12ea6be52c062751f3d7c7f0007a46b344566d60ec09ca9bb7f574120e4c0348",
+            "source": "073/graph/graph-run.json#/actions/2"
+          },
+          {
+            "node_id": "repair-parser",
+            "status": "completed",
+            "tool": "file_read",
+            "path": "tests/test_csv_parser.py",
+            "call_id": "call_01_SsC5ILDrqapH4nbDelsi2018",
+            "ordinal": 1,
+            "model_response_id": "0ff3caee-a87b-4a29-bb1f-b90e6d560644",
+            "binding_id": "12ea6be52c062751f3d7c7f0007a46b344566d60ec09ca9bb7f574120e4c0348",
+            "source": "073/graph/graph-run.json#/actions/3"
+          },
+          {
+            "node_id": "repair-parser",
+            "status": "completed",
+            "tool": "file_write",
+            "path": "csv_parser.py",
+            "call_id": "call_00_XT9YwPIjOTHwvjg4C37r4369",
+            "ordinal": 0,
+            "model_response_id": "3f7bcc96-edeb-45a4-b8ec-ea7bd2af605f",
+            "binding_id": "12ea6be52c062751f3d7c7f0007a46b344566d60ec09ca9bb7f574120e4c0348",
+            "source": "073/graph/graph-run.json#/actions/4"
+          },
+          {
+            "node_id": "repair-parser",
+            "status": "completed",
+            "tool": "file_read",
+            "path": "csv_parser.py",
+            "call_id": "call_00_o83YZcoTdQo5uBCJ6tNE2668",
+            "ordinal": 0,
+            "model_response_id": "e81833b9-4ae2-484d-ab7e-278225fe1e96",
+            "binding_id": "12ea6be52c062751f3d7c7f0007a46b344566d60ec09ca9bb7f574120e4c0348",
+            "source": "073/graph/graph-run.json#/actions/5"
+          },
+          {
+            "node_id": "repair-parser",
+            "status": "completed",
+            "tool": "file_read",
+            "path": "csv_parser.py",
+            "call_id": "call_00_WraD8pEkcKI64etagt2i3687",
+            "ordinal": 0,
+            "model_response_id": "39fbf55a-b16d-417e-b89e-44c1d026cdf2",
+            "binding_id": "12ea6be52c062751f3d7c7f0007a46b344566d60ec09ca9bb7f574120e4c0348",
+            "source": "073/graph/graph-run.json#/actions/6"
+          },
+          {
+            "node_id": "verify-parser",
+            "status": "completed",
+            "tool": "file_read",
+            "path": "csv_parser.py",
+            "call_id": "call_00_Zv3MKEjj5BSmjcSBBsAm2811",
+            "ordinal": 0,
+            "model_response_id": "9e5592fd-60a6-430d-b237-7df70fa2c204",
+            "binding_id": "12ea6be52c062751f3d7c7f0007a46b344566d60ec09ca9bb7f574120e4c0348",
+            "source": "073/graph/graph-run.json#/actions/7"
+          },
+          {
+            "node_id": "verify-parser",
+            "status": "completed",
+            "tool": "file_read",
+            "path": "tests/test_csv_parser.py",
+            "call_id": "call_01_O4qOcr3UGJWVp9YVNAhC7157",
+            "ordinal": 1,
+            "model_response_id": "9e5592fd-60a6-430d-b237-7df70fa2c204",
+            "binding_id": "12ea6be52c062751f3d7c7f0007a46b344566d60ec09ca9bb7f574120e4c0348",
+            "source": "073/graph/graph-run.json#/actions/8"
+          }
+        ],
+        "sandbox_absent": 3
+      },
+      "requests": [
+        {
+          "attempt": 1,
+          "role": "planner",
+          "agent": "planner",
+          "response_id": "b562416d-8691-410f-be80-f0ab2fc15eb7",
+          "transport_digest": "e89b48c66ed250ee3005411edfa54b1f9f0e3e805e3646d5a27ee9a28ebff406",
+          "standardized_usd": "0.001553220",
+          "source": "073/attempt-events.jsonl#L2",
+          "prompt_tokens": 2947,
+          "completion_tokens": 1028,
+          "cache_hit_tokens": 1920,
+          "cache_miss_tokens": 1027,
+          "archive_body": false
+        },
+        {
+          "attempt": 2,
+          "role": "worker",
+          "agent": "inspect-parser",
+          "response_id": "5bedd899-796d-4b0d-9312-11fc37364bee",
+          "transport_digest": "c9f99c540ee5e0cff21ec80417cf6193356ad3191f0581e4fba2556b50ac769d",
+          "standardized_usd": "0.000286800",
+          "source": "073/attempt-events.jsonl#L4",
+          "prompt_tokens": 616,
+          "completion_tokens": 85,
+          "cache_hit_tokens": 0,
+          "cache_miss_tokens": 616,
+          "archive_body": false
+        },
+        {
+          "attempt": 3,
+          "role": "worker",
+          "agent": "inspect-parser",
+          "response_id": "d9f86b45-25fa-4553-a98a-908ee19df3e3",
+          "transport_digest": "0706208de5cb5d246e634a5836dbc8abf12a23050eabe47004fd95ac0b31fb48",
+          "standardized_usd": "0.001456740",
+          "source": "073/attempt-events.jsonl#L6",
+          "prompt_tokens": 943,
+          "completion_tokens": 1135,
+          "cache_hit_tokens": 640,
+          "cache_miss_tokens": 303,
+          "archive_body": false
+        },
+        {
+          "attempt": 4,
+          "role": "worker",
+          "agent": "repair-parser",
+          "response_id": "0ff3caee-a87b-4a29-bb1f-b90e6d560644",
+          "transport_digest": "5efdbc7b80c6b132c4cac121e05b62869fae9eda65dee96f26562fe9cd64febc",
+          "standardized_usd": "0.000656604",
+          "source": "073/attempt-events.jsonl#L8",
+          "prompt_tokens": 2229,
+          "completion_tokens": 84,
+          "cache_hit_tokens": 384,
+          "cache_miss_tokens": 1845,
+          "archive_body": false
+        },
+        {
+          "attempt": 5,
+          "role": "worker",
+          "agent": "repair-parser",
+          "response_id": "3f7bcc96-edeb-45a4-b8ec-ea7bd2af605f",
+          "transport_digest": "194e54c38bcbc5997dcd98815815d6ba2f6d21560dba00746803f0d53bce125b",
+          "standardized_usd": "0.000762324",
+          "source": "073/attempt-events.jsonl#L10",
+          "prompt_tokens": 2555,
+          "completion_tokens": 561,
+          "cache_hit_tokens": 2304,
+          "cache_miss_tokens": 251,
+          "archive_body": false
+        },
+        {
+          "attempt": 6,
+          "role": "worker",
+          "agent": "repair-parser",
+          "response_id": "e81833b9-4ae2-484d-ab7e-278225fe1e96",
+          "transport_digest": "d11166b2f97cab0442aec31d6aeeac8208784e7ff03b95f76f358ea5c61d7364",
+          "standardized_usd": "0.000125964",
+          "source": "073/attempt-events.jsonl#L12",
+          "prompt_tokens": 3145,
+          "completion_tokens": 40,
+          "cache_hit_tokens": 2944,
+          "cache_miss_tokens": 201,
+          "archive_body": false
+        },
+        {
+          "attempt": 7,
+          "role": "worker",
+          "agent": "repair-parser",
+          "response_id": "39fbf55a-b16d-417e-b89e-44c1d026cdf2",
+          "transport_digest": "32d2e8c8096652475d01c209589bf63e745ed6fc4cc2ff033cb13b51023c6cd2",
+          "standardized_usd": "0.000337932",
+          "source": "073/attempt-events.jsonl#L14",
+          "prompt_tokens": 3797,
+          "completion_tokens": 85,
+          "cache_hit_tokens": 3072,
+          "cache_miss_tokens": 725,
+          "archive_body": false
+        },
+        {
+          "attempt": 8,
+          "role": "worker",
+          "agent": "repair-parser",
+          "response_id": "6f6058a3-4811-4161-86d0-882f5447262c",
+          "transport_digest": "772fac77c836afe79684b14779e7013ee01bf88fdfb7cf7d383a1ef1b137cf37",
+          "standardized_usd": "0.001372140",
+          "source": "073/attempt-events.jsonl#L16",
+          "prompt_tokens": 4069,
+          "completion_tokens": 1067,
+          "cache_hit_tokens": 3840,
+          "cache_miss_tokens": 229,
+          "archive_body": false
+        },
+        {
+          "attempt": 9,
+          "role": "worker",
+          "agent": "verify-parser",
+          "response_id": "9e5592fd-60a6-430d-b237-7df70fa2c204",
+          "transport_digest": "c751a4d662fb7cc1c4240702f2312261196604e4893013ea6f20584ba1a8add3",
+          "standardized_usd": "0.000614400",
+          "source": "073/attempt-events.jsonl#L18",
+          "prompt_tokens": 1704,
+          "completion_tokens": 86,
+          "cache_hit_tokens": 0,
+          "cache_miss_tokens": 1704,
+          "archive_body": false
+        },
+        {
+          "attempt": 10,
+          "role": "worker",
+          "agent": "verify-parser",
+          "response_id": "65573e4f-55d5-4c5c-ba05-adc88bbf42a0",
+          "transport_digest": "e83a53c63024677af83704ddf277f82af945bcbbd52b4f6a0fd7762b5cc75da0",
+          "standardized_usd": "0.001321584",
+          "source": "073/attempt-events.jsonl#L20",
+          "prompt_tokens": 2528,
+          "completion_tokens": 877,
+          "cache_hit_tokens": 1664,
+          "cache_miss_tokens": 864,
+          "archive_body": false
+        },
+        {
+          "attempt": 11,
+          "role": "worker",
+          "agent": "final-summary",
+          "response_id": "dac32bcd-5283-4e26-8aa7-360357b1a4dd",
+          "transport_digest": "7323255cecf3888adad198bad151505760661219238d58f91b1b9702b2da7354",
+          "standardized_usd": "0.001374300",
+          "source": "073/attempt-events.jsonl#L22",
+          "prompt_tokens": 2197,
+          "completion_tokens": 596,
+          "cache_hit_tokens": 0,
+          "cache_miss_tokens": 2197,
+          "archive_body": false
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 26730,
+        "completion_tokens": 5644,
+        "cache_hit_tokens": 16768,
+        "cache_miss_tokens": 9962,
+        "requests": 11,
+        "cost": "0.009862008"
+      }
+    }
+  ],
+  "related_failures": [
+    {
+      "condition": "075",
+      "body_verified_count": 2,
+      "binding_count": 2,
+      "mechanism": {
+        "passed": false,
+        "reason": "SEMANTIC_OR_PLAN_INCOMPLETE"
+      },
+      "oracle_reason": "SEMANTIC_MISMATCH",
+      "note": "capacity={}、residual={}，交付 admit / blocked=[]，预期 defer / jobs。",
+      "sources": [
+        "review:mechanisms.json#/planned_A/1",
+        "075/result.json#/nodes",
+        "075/result.json#/target_mechanism"
+      ]
+    },
+    {
+      "condition": "088",
+      "body_verified_count": 2,
+      "binding_count": 2,
+      "mechanism": {
+        "passed": false,
+        "reason": "SEMANTIC_OR_PLAN_INCOMPLETE"
+      },
+      "oracle_reason": "SEMANTIC_MISMATCH",
+      "note": "east.posted=0、west.posted=0，交付 posted=0，预期 17+13=30。",
+      "sources": [
+        "review:mechanisms.json#/planned_A/2",
+        "088/result.json#/nodes",
+        "088/result.json#/target_mechanism"
+      ]
+    },
+    {
+      "condition": "106",
+      "body_verified_count": 2,
+      "binding_count": 2,
+      "mechanism": {
+        "passed": false,
+        "reason": "SEMANTIC_OR_PLAN_INCOMPLETE"
+      },
+      "oracle_reason": "SEMANTIC_MISMATCH",
+      "note": "capacity 与 residual 使用 pool-a/pool-b，缺真实池；交付 admit，预期 defer / jobs。",
+      "sources": [
+        "review:mechanisms.json#/planned_A/3",
+        "106/result.json#/nodes",
+        "106/result.json#/target_mechanism"
+      ]
+    }
+  ],
+  "offline": {
+    "kind": "offline_sdk_input_comparison",
+    "commit": "e84ac5f9d3c38b0df7fde4c8d47fd74af7db0615",
+    "condition": "075",
+    "run": "offline-public-input-075",
+    "plan": "8e67b844627140bdb594c748845da544f13efe84b85834d904f153bc35973b81",
+    "source": "handoff-replay/sdk-comparison.json",
+    "nodes": [
+      {
+        "node": "admission-decision",
+        "archived_attempt": 4,
+        "historical_request_body": "archived_sdk_body",
+        "before_sdk_sha256": "11cd3d9895f61d19d63902d18acf7e79ca9253f5e2b0d71265af12f58851595e",
+        "offline_baseline_sdk_sha256": "11cd3d9895f61d19d63902d18acf7e79ca9253f5e2b0d71265af12f58851595e",
+        "offline_composed_sdk_sha256": "11cd3d9895f61d19d63902d18acf7e79ca9253f5e2b0d71265af12f58851595e",
+        "public_source_selectors": [],
+        "material_sha256": null,
+        "composer_changed_task_only": false,
+        "reply_substitute": "archived_node_output",
+        "historical_dependency_body_unknown": false,
+        "task_ref": {
+          "block_id": "task:admission-decision",
+          "version": 1,
+          "scope": {
+            "run_id": "offline-public-input-075"
+          },
+          "digest": "896111a66c2adbf32bd74230e46ef919d80d9db252cfa3e8b301bb7575ab3119"
+        },
+        "dependency_refs": [
+          {
+            "block_id": "port-output:admission-worksheet:worksheet",
+            "version": 1,
+            "scope": {
+              "run_id": "offline-public-input-075"
+            },
+            "digest": "92551e2dfde9a9b8d85708417fac8494c897e20d3960af0fbc07753e103883a9"
+          }
+        ],
+        "render_fingerprint": "context-render-v1:b2084fdce1c9cf9030acf11d741bbfabe184279ba1ca9d551f7723f2418a821d"
+      },
+      {
+        "node": "admission-worksheet",
+        "archived_attempt": 3,
+        "historical_request_body": "archived_sdk_body",
+        "before_sdk_sha256": "d8c629caa71cb082fa28470ff780cf04060b221d81067d73f76cf9c50cbf1c2a",
+        "offline_baseline_sdk_sha256": "d8c629caa71cb082fa28470ff780cf04060b221d81067d73f76cf9c50cbf1c2a",
+        "offline_composed_sdk_sha256": "df87941b1f3f96ea305711c63d7768bcb10f60a45d8b88eec098b5dc9f3abf49",
+        "public_source_selectors": [
+          "/demand"
+        ],
+        "material_sha256": "b76c58e3862a1bf915d2351377494f7520cc3b362e96b7bf0980677ae7517885",
+        "composer_changed_task_only": true,
+        "reply_substitute": "archived_node_output",
+        "historical_dependency_body_unknown": false,
+        "task_ref": {
+          "block_id": "task:admission-worksheet",
+          "version": 1,
+          "scope": {
+            "run_id": "offline-public-input-075"
+          },
+          "digest": "2bcef537ebb8788b6d8fdf49658cf8dc636a1788376a99f6663e88ee99010b35"
+        },
+        "dependency_refs": [
+          {
+            "block_id": "port-output:capacity-ledger:capacity_ledger",
+            "version": 1,
+            "scope": {
+              "run_id": "offline-public-input-075"
+            },
+            "digest": "2b238ff7db9cc9d39e47b5c73335d3a7f286851f4d0463828c04ec656afc358a"
+          }
+        ],
+        "render_fingerprint": "context-render-v1:4c2a703b64cffce78fc05681667cc35de86d504b88186c9cacbdf719a3f4e2cb"
+      },
+      {
+        "node": "capacity-ledger",
+        "archived_attempt": 2,
+        "historical_request_body": "archived_sdk_body",
+        "before_sdk_sha256": "b442b80fb317f820dc68fef90870ec638e1ec5cab15a542a8b30fceb43574040",
+        "offline_baseline_sdk_sha256": "b442b80fb317f820dc68fef90870ec638e1ec5cab15a542a8b30fceb43574040",
+        "offline_composed_sdk_sha256": "8f09b5bb84459187f52ff0eee052060c075e9c06749197fe47d6efe523957551",
+        "public_source_selectors": [
+          "/replicas"
+        ],
+        "material_sha256": "5cad99e8cb1eebbde40798df8f51a453357f1ff0e0c3d9504a54f57aba79f022",
+        "composer_changed_task_only": true,
+        "reply_substitute": "archived_node_output",
+        "historical_dependency_body_unknown": false,
+        "task_ref": {
+          "block_id": "task:capacity-ledger",
+          "version": 1,
+          "scope": {
+            "run_id": "offline-public-input-075"
+          },
+          "digest": "2a8286ed8649d30b28410ea702fcd70522bfc318c64ff89beccfaad96b588510"
+        },
+        "dependency_refs": [],
+        "render_fingerprint": "context-render-v1:48892c03a0a0e265c45bfbdca7784b842e750be5f68bf22bcbe333780ae11996"
+      }
+    ],
+    "oracle_regraded": false,
+    "real_provider_requests": 0
+  }
+}
