@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="545" viewBox="0 0 800 545" role="img" aria-labelledby="title desc">
+<title id="title">Verified engineering outcomes</title><desc id="desc">Separate denominators for live tasks, delivery obligations and product checks</desc>
+<defs><marker id="navy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#17324f"/></marker><marker id="teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#087f8c"/></marker><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#377b63"/></marker></defs>
+<style>text { font-family: Arial, Helvetica, sans-serif; fill: #17324f; } .label { font-size:22px; font-weight:600; } .note { font-size:17px; fill:#65758a; } .title { font-size:28px; font-weight:700; }</style>
+<rect x="1" y="1" width="798" height="543" rx="18" fill="#f7fafc" stroke="#d5dfe9"/>
+<path d="M 28 32 H 62" stroke="#087f8c" stroke-width="5" stroke-linecap="round"/>
+
+<text x="28" y="73" class="title" text-anchor="start">Verified engineering outcomes</text>
+<text x="28" y="101" class="note" text-anchor="start">Separate denominators for live tasks, delivery obligations and product checks</text>
+<rect x="28" y="135" width="358" height="111" rx="10" fill="#edf8f8" stroke="#81bbc1" stroke-width="1.5"/>
+<text x="207.0" y="197.5" class="label" text-anchor="middle"></text>
+<text x="48" y="176" class="title" text-anchor="start">9 / 10</text>
+<text x="48" y="208" class="note" text-anchor="start">Known input-gap cases passed</text>
+<text x="48" y="231" class="note" text-anchor="start">WP0 targeted revalidation</text>
+<rect x="414" y="135" width="358" height="111" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="593.0" y="197.5" class="label" text-anchor="middle"></text>
+<text x="434" y="176" class="title" text-anchor="start">11 / 12</text>
+<text x="434" y="208" class="note" text-anchor="start">Independent Oracle passes</text>
+<text x="434" y="231" class="note" text-anchor="start">Includes 2 positive controls</text>
+<rect x="28" y="270" width="358" height="111" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="207.0" y="332.5" class="label" text-anchor="middle"></text>
+<text x="48" y="311" class="title" text-anchor="start">12 / 12</text>
+<text x="48" y="343" class="note" text-anchor="start">Fresh plans parsed + admitted</text>
+<text x="48" y="366" class="note" text-anchor="start">Real Planner requests</text>
+<rect x="414" y="270" width="358" height="111" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="593.0" y="332.5" class="label" text-anchor="middle"></text>
+<text x="434" y="311" class="title" text-anchor="start">155 / 155</text>
+<text x="434" y="343" class="note" text-anchor="start">Product tests passed</text>
+<text x="434" y="366" class="note" text-anchor="start">v0.2.0 public Windows CI</text>
+<rect x="28" y="412" width="744" height="73" rx="10" fill="#f0f8f3" stroke="#9cc6b4" stroke-width="1.5"/>
+<text x="400.0" y="444.0" class="label" text-anchor="middle">21 / 21 fixed bodies · 11 / 11 predecessor bindings</text>
+<text x="400.0" y="471.0" class="note" text-anchor="middle">WP0 observed delivery obligations</text>
+<text x="28" y="522" class="note" text-anchor="start">Known-case diagnostics, not a population success rate or controlled causal estimate.</text>
+</svg>

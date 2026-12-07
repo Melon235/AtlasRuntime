@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="698" viewBox="0 0 400 698" role="img" aria-labelledby="t"><title id="t">02  Delegation &amp; Handoff</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#087f8c"/></marker></defs><style>text{font-family:Arial,Helvetica,sans-serif;fill:#17324f}.b{font-size:22px;font-weight:600}.n{font-size:16px;fill:#65758a}</style><rect x="1" y="1" width="398" height="696" rx="14" fill="#f7fafc" stroke="#d5dfe9"/><path d="M24 29H55" stroke="#087f8c" stroke-width="4"/>
+<text x="24" y="64" text-anchor="start" class="b" style="font-size:20px">02  Delegation &amp; Handoff</text>
+<rect x="24" y="94" width="352" height="68" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="124" text-anchor="middle" class="b" style="font-size:22px">Main proposal</text>
+<text x="200.0" y="147" text-anchor="middle" class="n" style="font-size:16px">Bounded task decomposition</text>
+<path d="M 200 162 L 200 183" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<rect x="24" y="185" width="352" height="68" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="215" text-anchor="middle" class="b" style="font-size:22px">Router</text>
+<text x="200.0" y="238" text-anchor="middle" class="n" style="font-size:16px">Admit / direct / reject</text>
+<rect x="24" y="310" width="352" height="68" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="340" text-anchor="middle" class="b" style="font-size:22px">Scoped Worker wave</text>
+<text x="200.0" y="363" text-anchor="middle" class="n" style="font-size:16px">Admitted proposals only</text>
+<path d="M 200 253 L 200 310" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<rect x="24" y="414" width="352" height="68" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="444" text-anchor="middle" class="b" style="font-size:22px">Summary + durable ref</text>
+<text x="200.0" y="467" text-anchor="middle" class="n" style="font-size:16px">Bounded inline + authorized body read</text>
+<path d="M 200 378 L 200 414" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<rect x="24" y="518" width="352" height="68" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="548" text-anchor="middle" class="b" style="font-size:22px">Next Main decision</text>
+<text x="200.0" y="571" text-anchor="middle" class="n" style="font-size:16px">Finish / tools / another bounded wave</text>
+<path d="M 200 482 L 200 518" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<path d="M 24 219 L 12 219 L 12 551 L 24 551" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<text x="24" y="627" text-anchor="start" class="n" style="font-size:16px">Direct / reject returns without Workers.</text>
+<text x="24" y="649" text-anchor="start" class="n" style="font-size:16px">Ref reads check run, parent and digest.</text>
+<text x="24" y="671" text-anchor="start" class="n" style="font-size:16px">Later Main decisions may propose again.</text>
+</svg>

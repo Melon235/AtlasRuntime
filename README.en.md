@@ -4,71 +4,164 @@
 
 **Context-aware and Reliable Agent Runtime**
 
-Make context handoffs, tool execution and agent collaboration inspectable and governed.
+A runtime for software engineering agents, with explicit context, governed actions and adaptive collaboration.
 
-[**v0.2.0 Release**](https://github.com/Melon235/AtlasRuntime/releases/tag/v0.2.0) · [中文](README.md) · [Quick Start](docs/product/quick-start.md) · [Engineering Case Study](docs/product/engineering-case-study.md) · [Architecture](docs/product/architecture.md)
+[![Version v0.2.0](docs/assets/architecture/version.svg)](https://github.com/Melon235/AtlasRuntime/releases/tag/v0.2.0)
+[![Public product CI](https://github.com/Melon235/AtlasRuntime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Melon235/AtlasRuntime/actions/workflows/ci.yml)
+[![MIT License](docs/assets/architecture/license.svg)](LICENSE)
+
+[中文](README.md) · [Features](#core-features) · [Architecture](#system-architecture) · [Quick Start](#quick-start) · [Documentation](#documentation)
 
 </div>
 
-Built on **AnyCode 0.9.0**, AtlasRuntime adds an explicit **Context Plane, trusted execution governance and an interactive Workbench** to existing agent-loop and scheduling infrastructure. It supports fixed DAGs, planned DAGs, a single Main, and dynamic delegation.
+Built on **AnyCode 0.9.0**, AtlasRuntime adds two engineering cores — **Context Engineering** and **Reliable Execution** — with **Adaptive Delegation** as a bounded extension. [Upstream attribution](docs/anycode-delta.md).
 
-| Context handoff | Execution governance | Run explanation |
+## Core Features
+
+| Capability | What it provides |
+| :--- | :--- |
+| **Multi-mode Agent Orchestration** | Fixed DAGs, planned DAGs, a single Main and dynamic delegation for different task structures. |
+| **Context Engineering** | Versioned blocks and refs, task-scoped selection and deterministic rendering organize agent inputs. |
+| **Adaptive Delegation** | Main proposes work on demand; the Router admits bounded, scoped Workers. |
+| **Reliable Execution** | Trusted permissions, durable action state and a shared run budget govern execution. |
+| **Sandbox Execution** | OpenSandbox integration supports bound workspaces, governed coding and artifact verification. |
+| **MCP Integration** | Host-configured MCP tools use the same discovery, disclosure and governed dispatch path. |
+| **Human-in-the-loop** | Human decisions bind to concrete actions and input digests, with permissions rechecked before dispatch. |
+| **Agent Observability** | Inspect linked traces, context evidence, tools, approvals and safe Replay in the Workbench. |
+
+## System Architecture
+
+Applications enter through four execution modes. The two Atlas cores govern context and action state around AnyCode execution, with shared observation in the Workbench.
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/architecture/mobile/system-architecture.svg">
+  <img src="docs/assets/architecture/system-architecture.svg" alt="System architecture: two Atlas cores, AnyCode foundation and infrastructure adapters" width="800">
+</picture>
+
+Context integration is entry-point specific: Workflow uses scoped selection and stable rendering; explicit graphs use frozen bindings; Main keeps native history. [Actual entry points](docs/runtime-entrypoints.md).
+
+## Execution Modes
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/architecture/mobile/execution-modes.svg">
+  <img src="docs/assets/architecture/execution-modes.svg" alt="Static, Planned, Direct and Dynamic execution structures" width="800">
+</picture>
+
+| Mode | Best fit | Execution structure |
 | :--- | :--- | :--- |
-| Which inputs reached this node, at which version? | Was this call authorized, and which action was approved? | Which Workers actually ran, and where did failure occur? |
-| ContextBlock / Ref, exact bindings, delivery evidence | Host permissions, action ledger, bound approvals | Trace, Context Inspector, read-only Replay |
+| **Static DAG** | Known, repeatable workflows | User / Host defines a fixed graph |
+| **Planned DAG** | Automatic decomposition before execution | Planner proposes; Host validates and freezes |
+| **Main-driven Direct** | Tasks handled by one agent | Main owns the model / tool loop |
+| **Main-driven Dynamic** | Subtasks discovered during execution | Main proposes; Router admits bounded waves |
 
-<p align="center">
-  <img src="docs/product/screenshots/dynamic-trace.png" alt="Workbench Trace: Main and Worker waves from an archived real Dynamic run" width="960">
-</p>
+[Mode Guide](docs/product/mode-guide.md) covers inputs, supported entry points and real Replay examples.
 
-*The actual Workbench: inspect a recorded real run, expand Worker waves and follow a node into its Context inputs.*
+## Key Engineering Innovations
 
-## Three engineering contributions
+### 01. Structured Context Plane
 
-### 01 · Verifiable context handoffs
+Separate logical context from physical prompts. Versioned ContextBlock / ContextRef records retain provenance, scope and digest; the Store holds content, the Selector chooses membership, and the Renderer controls layout. Execution dependencies and content bindings remain distinct, with access tied to trusted consumers.
 
-A completed dependency does not guarantee that the next node received the information it needs. AtlasRuntime models **execution dependencies** and **content bindings** separately. ContextBlock / ContextRef carries provenance, scope, version and digest, with task-scoped selection and stable rendering.
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/architecture/mobile/context-plane.svg">
+  <img src="docs/assets/architecture/context-plane.svg" alt="Structured Context Plane" width="800">
+</picture>
 
-Context Inspector separates five evidence stages:
+[Context model](src/atlasos/context/models.py) · [Selection](src/atlasos/context/selectors.py) · [Resolution](src/atlasos/context/resolve.py)
 
-```text
-Requested → Host granted → Resolved → Rendered → SDK delivered
-```
+### 02. Selective Delegation & Dual-channel Handoff
 
-This helps distinguish undeclared evidence, reference-resolution failures and model mistakes after successful delivery. Each stage uses its own records; missing evidence remains Unknown.
+Separate delegation admission, execution and handoff. The Router checks Main proposals; Workers run within identity, permission and concurrency boundaries. Bounded summaries and durable references return results to Main for on-demand reads and subsequent decisions.
 
-[Context model](src/atlasos/context/models.py) · [Resolution](src/atlasos/context/resolve.py) · [Rendering](src/atlasos/context/renderer.py) · [Case study](docs/product/engineering-case-study.md)
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/architecture/mobile/dynamic-delegation.svg">
+  <img src="docs/assets/architecture/dynamic-delegation.svg" alt="Selective Delegation & Dual-channel Handoff" width="800">
+</picture>
 
-### 02 · Tool authority and human approval bound to concrete actions
+[Delegation](src/atlasos/delegation/service.py) · [Handoff](src/atlasos/delegation/handoff.py)
 
-Discovery, Host authorization, human approval and execution are separate decisions. Approval binds to an action and its input digest; dispatch still checks permissions and records action state. Human approval cannot override a Host denial.
+### 03. Governed & Durable Execution
 
-The verified local stdio MCP path uses a deterministic Main to read, pause for review, **write once after approval, and dispatch no write after rejection**. The Workbench exposes the pending input and execution state.
+Agents propose actions; the Host retains execution authority. ActionSafetyGate distinguishes allow, human review and denial. The Action Ledger records stable identity and outcomes, shared budgets gate requests, approvals bind to inputs, and uncertain side effects remain explicit.
 
-[Action Safety Gate](src/atlasos/actions/gate.py) · [Approval coordinator](src/atlasos/approvals/coordinator.py) · [MCP acceptance tests](tests/integration/test_tool_governance_workbench.py)
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/architecture/mobile/governed-execution.svg">
+  <img src="docs/assets/architecture/governed-execution.svg" alt="Governed & Durable Execution" width="800">
+</picture>
 
-### 03 · Bounded, explainable dynamic delegation
+[Safety gate](src/atlasos/actions/gate.py) · [Shared budget](src/atlasos/budget.py) · [Approval](src/atlasos/approvals/coordinator.py)
 
-Main proposes subtasks; DelegationRouter admits them before Workers start. Explicit handoff returns their results to Main for subsequent decisions.
+### 04. Validated Plan-to-DAG Compilation
 
-Trace distinguishes **proposals, admission, actual Worker waves and later Main decisions**. The real case `replay-v1-018` records **2 delegation rounds and 3 Workers**, with request-overlap evidence. Nodes link to requests, tools, context and results.
+Turn probabilistic planning into a typed Plan IR. Host validation checks topology, capabilities and evidence declarations; compilation freezes trusted task specifications, identities and content bindings for the existing scheduler. Invalid plans are rejected before Workers start.
 
-[Delegation service](src/atlasos/delegation/service.py) · [Router](src/atlasos/delegation/router.py) · [Handoff](src/atlasos/delegation/handoff.py)
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/architecture/mobile/plan-compilation.svg">
+  <img src="docs/assets/architecture/plan-compilation.svg" alt="Validated Plan-to-DAG Compilation" width="800">
+</picture>
 
-## Results that support the design
+[Plan IR](src/atlasos/planning/ir.py) · [Validator](src/atlasos/planning/validator.py) · [Compiler](src/atlasos/planning/compiler.py)
 
-A representative improvement addressed missing public inputs in the tool-free Planned path:
+### 05. Context Optimization Before Injection
 
-| Question | Observed result | Scope |
-| :--- | :--- | :--- |
-| Could known input-gap cases complete after the correction? | **9/10 previously failing conditions passed**, plus 2/2 positive controls | WP0 targeted diagnostics: **11/12 independent Oracle passes** |
-| Could fresh Planner proposals use the evidence contract? | **12/12** parsed and admitted by the Host | Real Planner calls, no historical Proposal reuse |
-| Did fixed inputs and predecessor bodies reach consumers? | **21/21 fixed-body references; 11/11 predecessor bindings** | Delivery obligations in that WP0 batch |
-| Could the product install, start and pass safety checks? | **155/155 product tests**, including a real Windows directory-symlink test | v0.2.0 public CI, plus independent install and Workbench/MCP smoke |
+Optimize membership and organization before injection: task selection, optional exact deduplication, stable prefixes and progressive tool disclosure. Identity is the default transform; ContextPilot deduplication is opt-in. These mechanisms compose at their own integration seams, while Main retains native message history.
 
-**The task improvement is a targeted revalidation of known failures across execution identities, not a general success rate or a controlled causal estimate.** Product tests and model-task outcomes have separate denominators. [Per-condition evidence](docs/product/engineering-case-study.md) · [Release CI](https://github.com/Melon235/AtlasRuntime/actions/runs/47765986506) · [Full evaluation scope](docs/evaluation.md)
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/architecture/mobile/context-optimization.svg">
+  <img src="docs/assets/architecture/context-optimization.svg" alt="Context Optimization Before Injection" width="800">
+</picture>
 
-## Try it locally
+[Transform](src/atlasos/context/transform.py) · [Renderer](src/atlasos/context/renderer.py) · [Tool runtime](src/atlasos/tools/runtime.py)
+
+### 06. Evidence-based Agent Observability
+
+Link Run, Node and Request identities to context-delivery evidence so execution can be traced back to actual inputs. Requested, Granted, Resolved, Rendered and SDK Delivered are evaluated independently: missing records stay Unknown rather than being inferred from references or successful answers.
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/architecture/mobile/context-delivery.svg">
+  <img src="docs/assets/architecture/context-delivery.svg" alt="Evidence-based Agent Observability" width="800">
+</picture>
+
+[Observability API](docs/product/architecture.md) · [Evidence cases](docs/product/engineering-case-study.md)
+
+## Engineering Results
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/architecture/mobile/engineering-results.svg">
+  <img src="docs/assets/architecture/engineering-results.svg" alt="WP0 targeted outcomes and v0.2.0 product acceptance" width="800">
+</picture>
+
+WP0 revalidated known input-gap conditions across execution identities; it is not a population success rate or a controlled causal estimate. Delivery obligations and product tests use separate denominators.
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/architecture/mobile/mechanism-results.svg">
+  <img src="docs/assets/architecture/mechanism-results.svg" alt="Scoped historical results for tool disclosure, optional deduplication and locality placement" width="800">
+</picture>
+
+Historical mechanism studies: M1 tool-surface microbenchmark, E2 exact-duplicate input workload, E3 offline locality plan. These are not current-product end-to-end cost or latency claims; cache effects vary by workload.
+
+- **Dynamic:** 2 real delegation rounds, 3 Workers and observed request overlap (`replay-v1-018`).
+- **Local MCP:** one write after approval; zero write dispatch after rejection, using a deterministic Main.
+
+[Per-condition evidence](docs/product/engineering-case-study.md) · [Mechanism baselines and source identities](docs/product/mechanism-evidence.md) · [Release CI](https://github.com/Melon235/AtlasRuntime/actions/runs/47765986506)
+
+## Workbench
+
+**Trace Analyzer** — inspect actual Worker waves and request overlap in a real archived run.
+
+![Dynamic Trace: real first parallel Worker wave](docs/assets/screenshots/trace-focus.png)
+
+**Context Inspector** — inspect each delivery stage, including independently missing evidence.
+
+![Context Inspector: requested, granted, resolved, rendered and delivered](docs/assets/screenshots/context-focus.png)
+
+**Tools & Approvals** — review the exact local action before making a human decision.
+
+![Tools and Approvals: pending action review](docs/assets/screenshots/approval-focus.png)
+
+[Original screenshots and crop provenance](docs/assets/screenshots/README.md). Screenshots are cropped from the actual product; original states are unchanged.
+
+## Quick Start
 
 With Python 3.12 and uv, run from the checkout:
 
@@ -77,66 +170,26 @@ uv sync --locked --python 3.12 --extra app --extra mcp
 uv run --no-sync atlas workbench
 ```
 
-Open **<http://127.0.0.1:8000/workbench>**. The default is read-only and needs no API key, Docker or private evidence directory. Initial installation needs an available dependency source or a complete cache.
+Open **<http://127.0.0.1:8000/workbench>**. The default is read-only, with no API key, Docker or private evidence needed. Initial installation needs a dependency source or a complete cache.
 
-1. **Trace**: select the Dynamic example and inspect Main, two Worker waves and actual calls.
-2. **Context**: select the Planned example and follow input sources through the five-stage delivery chain.
-3. **Mode Guide**: compare the four execution modes and their required inputs.
-
-To exercise local tools and human approval:
+For interactive local tools and human approval:
 
 ```sh
 uv run --no-sync atlas workbench local --port 8001
 ```
 
-This path uses a deterministic Agent and real local stdio MCP, with no Provider or Sandbox calls. Configured real execution uses [`atlas web` / `atlas run`](docs/runtime-entrypoints.md). Local review inputs are visible in the UI; do not enter secrets.
+This uses a deterministic Main with real local stdio MCP, without Provider or Sandbox calls. For configured live execution, see [Quick Start](docs/product/quick-start.md) and [entry points](docs/runtime-entrypoints.md).
 
-<details>
-<summary><strong>Context Inspector and human approval screenshots</strong></summary>
+## Documentation
 
-![Context Inspector: separately recorded request, authorization, resolution, rendering and delivery](docs/product/screenshots/context.png)
-
-![Tools & Approvals: inspect a bound action and review its execution](docs/product/screenshots/approval.png)
-
-</details>
-
-## Four modes, shared engineering foundations
-
-| Mode | Decomposition owner | Topology determined | Fits | Real Replay |
-| :--- | :--- | :--- | :--- | :--- |
-| **Static DAG** | User / Host | Before execution | Known repeatable workflows | `replay-v1-048` |
-| **Planned DAG** | Planner, validated by Host | Frozen before execution | Tasks decomposable up front | `replay-wp0-075` |
-| **Direct** | One Main | During execution | Single-agent tasks | `replay-v1-004` |
-| **Dynamic** | Main proposal, Router admission | On-demand delegation | Emerging subtasks | `replay-v1-018` |
-
-Choose by task structure and coordination cost. Static needs manual planning; Planned adds a planning call; Dynamic adds delegation and aggregation. See the [Mode Guide](docs/product/mode-guide.md) for actual entry points and boundaries.
-
-## From design to source
-
-```mermaid
-flowchart LR
-    Task[Software engineering task] --> Mode[Static / Planned / Direct / Dynamic]
-    Mode --> Native[AnyCode execution foundation]
-    Context[Atlas Context Plane<br/>Select / Authorize / Bind / Render] <--> Native
-    Native --> Governance[Atlas execution governance<br/>Permissions / Action state / Approvals]
-    Governance --> Tools[Tools / MCP / Sandbox adapters]
-    Native -.Run events.-> UI[Workbench<br/>Trace / Context / Mode Guide]
-    Context -.Delivery evidence.-> UI
-    Governance -.Action and approval state.-> UI
-```
-
-*Conceptual responsibilities. Context Plane integration varies by entry point; Main's native message history remains distinct.*
-
-| Responsibility | Ownership |
-| :--- | :--- |
-| Agent Loop, native DAG Scheduler, ToolRegistry / ToolExecutor | AnyCode 0.9.0 |
-| Explicit Context Plane, trusted authorization, scoped Workers, shared budget, bound actions and approvals | AtlasRuntime |
-| Workbench, Trace Analyzer, Context Inspector, Mode Guide, safe Replay | AtlasRuntime |
-| Model services, Sandbox infrastructure, MCP protocol and SDK | Third-party integrations |
-
-[Architecture](docs/product/architecture.md) · [Attribution](docs/anycode-delta.md) · [Case study](docs/product/engineering-case-study.md) · [Evaluation](docs/evaluation.md) · [Boundaries](docs/limitations.md)
+| Start | Understand | Verify |
+| :--- | :--- | :--- |
+| [Quick Start](docs/product/quick-start.md) | [Architecture](docs/product/architecture.md) | [Engineering cases](docs/product/engineering-case-study.md) |
+| [Mode Guide](docs/product/mode-guide.md) | [Context design](docs/design-baseline.md) | [Mechanism evidence](docs/product/mechanism-evidence.md) |
+| [Runtime entry points](docs/runtime-entrypoints.md) | [AnyCode attribution](docs/anycode-delta.md) | [Evaluation](docs/evaluation.md) · [Limitations](docs/limitations.md) |
 
 ---
 
 **Python 3.12 · FastAPI · SSE · MCP · OpenSandbox integration**
-Distribution/import `atlasos`, CLI `atlas`. [v0.2.0 released](https://github.com/Melon235/AtlasRuntime/releases/tag/v0.2.0). [MIT License](LICENSE).
+
+`atlasos` · `atlas` · [MIT License](LICENSE)

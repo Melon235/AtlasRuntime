@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="756" viewBox="0 0 400 756" role="img" aria-labelledby="t"><title id="t">03  Governed Execution</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#087f8c"/></marker></defs><style>text{font-family:Arial,Helvetica,sans-serif;fill:#17324f}.b{font-size:22px;font-weight:600}.n{font-size:16px;fill:#65758a}</style><rect x="1" y="1" width="398" height="754" rx="14" fill="#f7fafc" stroke="#d5dfe9"/><path d="M24 29H55" stroke="#087f8c" stroke-width="4"/>
+<text x="24" y="64" text-anchor="start" class="b" style="font-size:20px">03  Governed Execution</text>
+<rect x="24" y="94" width="352" height="68" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="124" text-anchor="middle" class="b" style="font-size:22px">Agent action proposal</text>
+<text x="200.0" y="147" text-anchor="middle" class="n" style="font-size:16px">Intent is not authority</text>
+<path d="M 200 162 L 200 183" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<rect x="24" y="185" width="352" height="68" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="215" text-anchor="middle" class="b" style="font-size:22px">Host / ActionSafetyGate</text>
+<text x="200.0" y="238" text-anchor="middle" class="n" style="font-size:16px">Scope + permissions + action checks</text>
+<rect x="24" y="303" width="352" height="68" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="333" text-anchor="middle" class="b" style="font-size:22px">ALLOW / REQUIRE_HUMAN</text>
+<text x="200.0" y="356" text-anchor="middle" class="n" style="font-size:16px">DENY → no dispatch</text>
+<path d="M 200 253 L 200 303" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<rect x="24" y="407" width="352" height="68" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="437" text-anchor="middle" class="b" style="font-size:22px">Bound approval</text>
+<text x="200.0" y="460" text-anchor="middle" class="n" style="font-size:16px">Approved → revalidate; reject → stop</text>
+<path d="M 200 371 L 200 407" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<rect x="24" y="511" width="352" height="68" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="541" text-anchor="middle" class="b" style="font-size:22px">Action Ledger + execution</text>
+<text x="200.0" y="564" text-anchor="middle" class="n" style="font-size:16px">Allowed actions; stable durable identity</text>
+<path d="M 200 475 L 200 511" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<path d="M 24 337 L 12 337 L 12 544 L 24 544" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<rect x="24" y="615" width="352" height="68" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="645" text-anchor="middle" class="b" style="font-size:22px">Outcome state</text>
+<text x="200.0" y="668" text-anchor="middle" class="n" style="font-size:16px">Completed · failed · uncertain</text>
+<path d="M 200 579 L 200 615" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<text x="24" y="715" text-anchor="start" class="n" style="font-size:16px">ALLOW bypasses human review.</text>
+<text x="24" y="737" text-anchor="start" class="n" style="font-size:16px">Shared run budget gates model requests.</text>
+</svg>

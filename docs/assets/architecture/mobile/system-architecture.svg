@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="699" viewBox="0 0 400 699" role="img" aria-labelledby="t"><title id="t">System Architecture</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#087f8c"/></marker></defs><style>text{font-family:Arial,Helvetica,sans-serif;fill:#17324f}.b{font-size:22px;font-weight:600}.n{font-size:16px;fill:#65758a}</style><rect x="1" y="1" width="398" height="697" rx="14" fill="#f7fafc" stroke="#d5dfe9"/><path d="M24 29H55" stroke="#087f8c" stroke-width="4"/>
+<text x="24" y="64" text-anchor="start" class="b" style="font-size:20px">System Architecture</text>
+<rect x="24" y="94" width="352" height="68" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="124" text-anchor="middle" class="b" style="font-size:22px">Application</text>
+<text x="200.0" y="147" text-anchor="middle" class="n" style="font-size:16px">Workbench · CLI · API / SSE</text>
+<path d="M 200 162 L 200 184" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<rect x="24" y="185" width="352" height="68" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="215" text-anchor="middle" class="b" style="font-size:22px">Four execution modes</text>
+<text x="200.0" y="238" text-anchor="middle" class="n" style="font-size:16px">Static · Planned · Direct · Dynamic</text>
+<path d="M 200 253 L 200 272" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<rect x="18" y="270" width="364" height="194" rx="12" fill="none" stroke="#81bbc1" stroke-dasharray="4 3"/>
+<rect x="24" y="280" width="352" height="68" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="310" text-anchor="middle" class="b" style="font-size:22px">Context Plane</text>
+<text x="200.0" y="333" text-anchor="middle" class="n" style="font-size:16px">Scope / render</text>
+<rect x="24" y="364" width="352" height="68" rx="9" fill="#edf8f8" stroke="#b9cadb"/>
+<text x="200.0" y="394" text-anchor="middle" class="b" style="font-size:22px">Reliable Execution</text>
+<text x="200.0" y="417" text-anchor="middle" class="n" style="font-size:16px">Gate / ledger / budget / approval</text>
+<text x="200" y="451" text-anchor="middle" class="n" style="font-size:16px">Equal cores around execution</text>
+<path d="M 200 464 L 200 474" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<rect x="24" y="474" width="352" height="68" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="504" text-anchor="middle" class="b" style="font-size:22px">AnyCode foundation</text>
+<text x="200.0" y="527" text-anchor="middle" class="n" style="font-size:16px">Loop · scheduler · tool executor</text>
+<path d="M 200 542 L 200 564" fill="none" stroke="#087f8c" stroke-width="2" marker-end="url(#a)"/>
+<rect x="24" y="565" width="352" height="68" rx="9" fill="#fff" stroke="#b9cadb"/>
+<text x="200.0" y="595" text-anchor="middle" class="b" style="font-size:22px">Infrastructure</text>
+<text x="200.0" y="618" text-anchor="middle" class="n" style="font-size:16px">Provider · MCP · OpenSandbox</text>
+<text x="24" y="657" text-anchor="start" class="n" style="font-size:16px">Observability spans every layer.</text>
+<text x="24" y="679" text-anchor="start" class="n" style="font-size:16px">Context paths vary by entry point.</text>
+</svg>

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="740" viewBox="0 0 800 740" role="img" aria-labelledby="title desc">
+<title id="title">A runtime with two engineering cores</title><desc id="desc">Application interfaces, governed execution and observable context</desc>
+<defs><marker id="navy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#17324f"/></marker><marker id="teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#087f8c"/></marker><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#377b63"/></marker></defs>
+<style>text { font-family: Arial, Helvetica, sans-serif; fill: #17324f; } .label { font-size:22px; font-weight:600; } .note { font-size:17px; fill:#65758a; } .title { font-size:28px; font-weight:700; }</style>
+<rect x="1" y="1" width="798" height="738" rx="18" fill="#f7fafc" stroke="#d5dfe9"/>
+<path d="M 28 32 H 62" stroke="#087f8c" stroke-width="5" stroke-linecap="round"/>
+
+<text x="28" y="73" class="title" text-anchor="start">A runtime with two engineering cores</text>
+<text x="28" y="101" class="note" text-anchor="start">Application interfaces, governed execution and observable context</text>
+<rect x="28" y="128" width="744" height="68" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="400.0" y="157.5" class="label" text-anchor="middle">Application</text>
+<text x="400.0" y="184.5" class="note" text-anchor="middle">Workbench · CLI · API / SSE</text>
+<path d="M 400 196 L 400 220" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<rect x="28" y="220" width="744" height="68" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="400.0" y="249.5" class="label" text-anchor="middle">Execution modes</text>
+<text x="400.0" y="276.5" class="note" text-anchor="middle">Static DAG · Planned DAG · Direct · Dynamic</text>
+<path d="M 232 288 L 232 322" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<path d="M 568 288 L 568 322" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<rect x="28" y="322" width="356" height="123" rx="10" fill="#edf8f8" stroke="#81bbc1" stroke-width="1.5"/>
+<text x="206.0" y="379.0" class="label" text-anchor="middle">Context Plane</text>
+<text x="206.0" y="406.0" class="note" text-anchor="middle">Blocks / refs · scope · render</text>
+<rect x="416" y="322" width="356" height="123" rx="10" fill="#f0f8f3" stroke="#9cc6b4" stroke-width="1.5"/>
+<text x="594.0" y="379.0" class="label" text-anchor="middle">Reliable Execution</text>
+<text x="594.0" y="406.0" class="note" text-anchor="middle">Gate · ledger · budget · approval</text>
+<path d="M 232 445 L 232 477" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<path d="M 568 445 L 568 477" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<rect x="28" y="477" width="744" height="73" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="400.0" y="509.0" class="label" text-anchor="middle">AnyCode 0.9.0 execution foundation</text>
+<text x="400.0" y="536.0" class="note" text-anchor="middle">Agent loop · DAG scheduler · native tool executor</text>
+<path d="M 400 550 L 400 577" fill="none" stroke="#17324f" stroke-width="2" stroke-linejoin="round" marker-end="url(#navy)"/>
+<rect x="28" y="577" width="744" height="62" rx="10" fill="#f0f3f6" stroke="#c6d0db" stroke-width="1.5"/>
+<text x="400.0" y="603.5" class="label" text-anchor="middle">Infrastructure adapters</text>
+<text x="400.0" y="630.5" class="note" text-anchor="middle">Provider · MCP · OpenSandbox / Docker</text>
+<rect x="28" y="657" width="744" height="40" rx="10" fill="#edf8f8" stroke="#81bbc1" stroke-width="1.5"/>
+<text x="400.0" y="684.0" class="label" text-anchor="middle">Observability across layers: Trace + Context + action records</text>
+<path d="M772 163 H786 V676 H772" fill="none" stroke="#81bbc1" stroke-width="1.2" stroke-dasharray="3 4"/>
+<path d="M772 254 H786 V676 H772" fill="none" stroke="#81bbc1" stroke-width="1.2" stroke-dasharray="3 4"/>
+<path d="M772 383 H786 V676 H772" fill="none" stroke="#81bbc1" stroke-width="1.2" stroke-dasharray="3 4"/>
+<path d="M772 513 H786 V676 H772" fill="none" stroke="#81bbc1" stroke-width="1.2" stroke-dasharray="3 4"/>
+<path d="M772 607 H786 V676 H772" fill="none" stroke="#81bbc1" stroke-width="1.2" stroke-dasharray="3 4"/>
+<text x="28" y="717" class="note" text-anchor="start">Responsibilities view. Context integration is specific to each entry point.</text>
+</svg>

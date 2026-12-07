@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="610" viewBox="0 0 800 610" role="img" aria-labelledby="title desc">
+<title id="title">06  Evidence-based Agent Observability</title><desc id="desc">Five independent checks, linked to Run / Node / Request</desc>
+<defs><marker id="navy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#17324f"/></marker><marker id="teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#087f8c"/></marker><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#377b63"/></marker></defs>
+<style>text { font-family: Arial, Helvetica, sans-serif; fill: #17324f; } .label { font-size:22px; font-weight:600; } .note { font-size:17px; fill:#65758a; } .title { font-size:28px; font-weight:700; }</style>
+<rect x="1" y="1" width="798" height="608" rx="18" fill="#f7fafc" stroke="#d5dfe9"/>
+<path d="M 28 32 H 62" stroke="#087f8c" stroke-width="5" stroke-linecap="round"/>
+
+<text x="28" y="73" class="title" text-anchor="start">06  Evidence-based Agent Observability</text>
+<text x="28" y="101" class="note" text-anchor="start">Five independent checks, linked to Run / Node / Request</text>
+<circle cx="59" cy="161" r="25" fill="#087f8c"/>
+<text x="59" y="168" class="label" text-anchor="middle" style="fill:#fff">01</text>
+<rect x="111" y="133" width="661" height="60" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="441.5" y="158.5" class="label" text-anchor="middle">Requested</text>
+<text x="441.5" y="185.5" class="note" text-anchor="middle">Declared reference + requesting consumer</text>
+<path d="M 59 187 L 59 212" fill="none" stroke="#087f8c" stroke-width="2" stroke-linejoin="round" marker-end="url(#teal)"/>
+<circle cx="59" cy="243" r="25" fill="#087f8c"/>
+<text x="59" y="250" class="label" text-anchor="middle" style="fill:#fff">02</text>
+<rect x="111" y="215" width="661" height="60" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="441.5" y="240.5" class="label" text-anchor="middle">Granted</text>
+<text x="441.5" y="267.5" class="note" text-anchor="middle">Trusted Host scope and required input</text>
+<path d="M 59 269 L 59 294" fill="none" stroke="#087f8c" stroke-width="2" stroke-linejoin="round" marker-end="url(#teal)"/>
+<circle cx="59" cy="325" r="25" fill="#087f8c"/>
+<text x="59" y="332" class="label" text-anchor="middle" style="fill:#fff">03</text>
+<rect x="111" y="297" width="661" height="60" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="441.5" y="322.5" class="label" text-anchor="middle">Resolved</text>
+<text x="441.5" y="349.5" class="note" text-anchor="middle">Exact version and digest matched</text>
+<path d="M 59 351 L 59 376" fill="none" stroke="#087f8c" stroke-width="2" stroke-linejoin="round" marker-end="url(#teal)"/>
+<circle cx="59" cy="407" r="25" fill="#087f8c"/>
+<text x="59" y="414" class="label" text-anchor="middle" style="fill:#fff">04</text>
+<rect x="111" y="379" width="661" height="60" rx="10" fill="#fff" stroke="#b9cadb" stroke-width="1.5"/>
+<text x="441.5" y="404.5" class="label" text-anchor="middle">Rendered</text>
+<text x="441.5" y="431.5" class="note" text-anchor="middle">Observed position / body / render digest</text>
+<path d="M 59 433 L 59 458" fill="none" stroke="#087f8c" stroke-width="2" stroke-linejoin="round" marker-end="url(#teal)"/>
+<circle cx="59" cy="489" r="25" fill="#087f8c"/>
+<text x="59" y="496" class="label" text-anchor="middle" style="fill:#fff">05</text>
+<rect x="111" y="461" width="661" height="60" rx="10" fill="#edf8f8" stroke="#81bbc1" stroke-width="1.5"/>
+<text x="441.5" y="486.5" class="label" text-anchor="middle">SDK delivered</text>
+<text x="441.5" y="513.5" class="note" text-anchor="middle">Actual request capture and body verification</text>
+<text x="28" y="587" class="note" text-anchor="start">Missing evidence = Unknown. No applicable obligation = N/A. Never infer delivery.</text>
+</svg>

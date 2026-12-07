@@ -21,7 +21,7 @@
 
 ## 保留的边界
 
-Context 净 Token、缓存或费用收益尚未证明；固定构造的 42 bytes 序列化差异不等于 Provider Token 或费用减少。
+当前集成 Runtime 的 Context 净 Token、缓存或费用收益尚未证明；固定构造的 42 bytes 序列化差异不等于 Provider Token 或费用减少。
 失败消耗保留，实际账单 unknown，模型 alias 不是固定权重身份，人工规划成本未计价。
 controlled_local_v1 的磁盘采样仅覆盖 csv_public_and_behavior 验证路径，不是逐实例硬配额或全部 workspace 监控。
 普通 Main 原生历史不全部经过同一 Context Builder，SDK 原文缺档保持 Unknown。
@@ -29,3 +29,5 @@ controlled_local_v1 的磁盘采样仅覆盖 csv_public_and_behavior 验证路�
 
 核心综合测评已由 Owner 结束，不以新 V3、R3 或 Canary 为产品发布前置条件。
 Product tests 与历史模型评测是不同验收集合；本次产品整理没有重新评分或修改任何 Claim。
+
+局部历史机制实验的量化结果、基线及配置另见[机制实测索引](product/mechanism-evidence.md)，不与上述集成结论混合。

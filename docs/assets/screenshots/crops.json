@@ -1,0 +1,38 @@
+[
+  {
+    "source": "dynamic-trace.png",
+    "crop": "trace-focus.png",
+    "box_xyxy": [
+      21,
+      629,
+      911,
+      980
+    ],
+    "source_sha256": "975408e320f6d308f3a6b7d1903fbae7ce165aea14fc67f60886dd48ce5f2c1c",
+    "crop_sha256": "a760684957a08e8b43214af9913e6f83c0a6d8a456b7f5dda6f8486f62c63e9a"
+  },
+  {
+    "source": "context.png",
+    "crop": "context-focus.png",
+    "box_xyxy": [
+      28,
+      630,
+      1395,
+      969
+    ],
+    "source_sha256": "7cbaed26d632d21cc476de4e3b861774971f8bb1ec2b45f1ef77a0892c2222db",
+    "crop_sha256": "47e271874fe9798152620e70e11b898da7542fadb2530f4ea7cd97a346a804f3"
+  },
+  {
+    "source": "approval.png",
+    "crop": "approval-focus.png",
+    "box_xyxy": [
+      38,
+      356,
+      890,
+      691
+    ],
+    "source_sha256": "25badf3a3145934e1c76aa3ccef8fee07e0e18d7b8f31959d8410a901a235be4",
+    "crop_sha256": "35453e0232c31df97e35938d0ec75d7d5abd31b937ae23fe4c69f93ea163a2c8"
+  }
+]
