@@ -3,7 +3,7 @@
 本地配置为 [ci.yml](../../.github/workflows/ci.yml)，远端尚未执行。Windows + Python 3.12，依赖由 `uv.lock` 锁定，uv bootstrap 为 0.13.6。
 
 ```sh
-uv sync --locked --python 3.12 --extra app --extra mcp --extra dev
+uv sync --locked --python 3.12 --extra app --extra mcp --extra dev --extra sandbox
 uv run --no-sync python tools/public_ci.py quality --output public-checks/quality
 uv run --no-sync python tools/public_ci.py tests --output public-checks/tests
 uv build --out-dir public-checks/dist
@@ -24,3 +24,5 @@ wheel 在独立环境安装锁定 app/mcp 依赖，再由 `tests/browser/package
 只上传诊断日志、JUnit 和摘要，不上传账本、消息、浏览器 profile 或安装环境。
 工作流监听 main / master push 与 pull_request，权限 contents:read，无部署和发布步骤。
 推送会触发远端 CI，仍须 Owner 单独授权。
+
+类型检查覆盖 Sandbox 适配源码，因此 CI 安装已锁定的 sandbox SDK extra。安装 SDK 不授权或执行 Sandbox 操作；离线服务连接阻断保持。原缺少 SDK 的 CI 失败记录不改写。
