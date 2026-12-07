@@ -57,7 +57,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv pip install --python public-checks/installed/Scripts/python.exe --require-hashes -r public-checks/requirements.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          uv pip install --python public-checks/installed/Scripts/python.exe --no-deps public-checks/dist/atlasos-0.1.0-py3-none-any.whl
+          uv pip install --python public-checks/installed/Scripts/python.exe --no-deps public-checks/dist/atlasos-0.2.0-py3-none-any.whl
           exit $LASTEXITCODE
       - name: Installed CLI and local Workbench execution
         run: |

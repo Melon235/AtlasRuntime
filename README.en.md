@@ -85,5 +85,5 @@ The external GitHub Issue is prepared, not solved. See [evaluation](docs/evaluat
 - [Product CI](docs/product/ci-proposal.md) · [Release checklist](docs/product/release-checklist.md)
 - [Archive policy](docs/archive.md) · [Documentation index](docs/README.md)
 
-Package version **0.1.0**, distribution/import `atlasos`, CLI `atlas`. [MIT License](LICENSE).
+Package version **0.2.0**, distribution/import `atlasos`, CLI `atlas`. [MIT License](LICENSE).
 Local main preparation is not a remote release. Existing release tags remain unchanged.

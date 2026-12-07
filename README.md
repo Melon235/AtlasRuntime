@@ -84,5 +84,5 @@ Context 精确资料交付、Dynamic 多轮并行委派、Coding 单 Writer / �
 - [产品测试 / 公共 CI](docs/product/ci-proposal.md) · [发布清单](docs/product/release-checklist.md)
 - [阶段归档](docs/archive.md) · [文档索引](docs/README.md)
 
-当前包版本 **0.1.0**，发行及导入名为 `atlasos`，CLI 为 `atlas`。[MIT License](LICENSE)。
+当前包版本 **0.2.0**，发行及导入名为 `atlasos`，CLI 为 `atlas`。[MIT License](LICENSE)。
 本地主线准备不等于远端发布；已有旧版本标签保持原样。
