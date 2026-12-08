@@ -13,7 +13,9 @@ Workbench → Mode Guide 是中英文交互指南；内容源为
 
 实际入口由 [Quick Start](quick-start.md) 的只读预览打开指南查看。
 `atlas run --mode workflow` 是内置固定研究/评审图，不是任意 DAG 文件入口。
-自定义 Static/Planned Coding 使用 Host fixture 和 Workbench 表单；CLI 没有 `--mode planned_dag`。
+在配置了快照的执行工作台，点击「静态 DAG 设计器」即可添加节点、编辑任务、选择上游及最终节点。「使用此编排」后填写运行目标，再启动。连线同时创建执行依赖和上游输出绑定。节点任务中的 `{goal}` 会在提交时替换为运行目标。高级 JSON 入口保留独立的 Plan IR 草稿。
+
+两个 DAG 都可以选择「编码」使用沙箱文件工具。Host 的 `--workbench-fixture` JSON 指定 `id`、`repository`、`commit_sha`、`tracked_files`，并用 `write_paths` 指定允许写入的文件。只需要文件读取时可设置 `"file_tools": true` 并留空 `write_paths`。公开示例可设置 `"public_evidence": true` 在设计器中列出可选路径。写入节点使用 coding_worker，最终节点通过上游输出汇总。CLI 没有 `--mode planned_dag`。
 Direct/Dynamic 的 `atlas run` 需要已注册工作区及 Host/Provider 配置。
 
 Trace 中实线执行依赖、虚线内容绑定各有含义；Dynamic 的 Main 卡片代表同一 Agent 的逻辑位置。

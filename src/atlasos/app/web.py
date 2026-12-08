@@ -73,6 +73,7 @@ def create_app(
     sandbox_image: str | None = None,
     workbench_profiles: tuple[WorkbenchProfile, ...] | None = None,
     workbench_fixtures: tuple[WorkbenchFixture, ...] = (),
+    projects_root: Path | None = None,
     local_mcp: bool = False,
     workspace_roots: tuple[Path, ...] | None = None,
 ) -> FastAPI:
@@ -164,6 +165,7 @@ def create_app(
         workbench_profiles,
         read_only=read_only,
         fixtures=workbench_fixtures,
+        projects_root=projects_root,
     )
     if local_mcp:
         from atlasos.app.tool_governance import local_host
@@ -208,6 +210,8 @@ def create_app(
     def workbench_asset(name: str, request: Request) -> FileResponse | JSONResponse:
         types = {
             "workbench.css": "text/css",
+            "dag-designer.js": "text/javascript",
+            "workbench-result.js": "text/javascript",
             "workbench.js": "text/javascript",
             "workbench-state.js": "text/javascript",
             "workbench-i18n.js": "text/javascript",
@@ -222,7 +226,9 @@ def create_app(
             return JSONResponse(error.body, status_code=error.status)
         if name not in types:
             return JSONResponse({"error": "asset unavailable"}, status_code=404)
-        return FileResponse(STATIC / name, media_type=types[name])
+        return FileResponse(
+            STATIC / name, media_type=types[name], headers={"Cache-Control": "no-cache"}
+        )
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:

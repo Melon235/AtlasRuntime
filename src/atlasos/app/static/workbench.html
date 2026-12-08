@@ -4,14 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AtlasRuntime · 运行工作台</title>
-  <link rel="stylesheet" href="/workbench/assets/workbench.css">
+  <link rel="stylesheet" href="/workbench/assets/workbench.css?v=dag-1">
   <link rel="stylesheet" href="/workbench/assets/observability.css">
   <script defer src="/workbench/assets/workbench-state.js"></script>
-  <script defer src="/workbench/assets/workbench-i18n.js"></script>
+  <script defer src="/workbench/assets/workbench-i18n.js?v=projects-1"></script>
+  <script defer src="/workbench/assets/workbench-result.js?v=dag-1"></script>
   <script defer src="/workbench/assets/product-ui.js"></script>
-  <script defer src="/workbench/assets/workbench.js"></script>
+  <script defer src="/workbench/assets/dag-designer.js?v=dag-1"></script>
+  <script defer src="/workbench/assets/workbench.js?v=projects-1"></script>
   <script defer src="/workbench/assets/tool-governance.js"></script>
-  <script defer src="/workbench/assets/observability.js"></script>
+  <script defer src="/workbench/assets/observability.js?v=dag-1"></script>
 </head>
 <body>
   <a class="skip-link" href="#execution" data-i18n="Skip to execution">跳至执行视图</a>
@@ -24,6 +26,7 @@
           <option value="en-US" lang="en-US">English</option>
         </select>
       </label>
+      <button type="button" id="design-static" hidden data-i18n="Static DAG designer">静态 DAG 设计器</button>
       <button class="primary" id="new-run" data-i18n="New run">新建运行</button>
     </div>
   </header>
@@ -116,5 +119,6 @@
       <button class="primary" type="submit" data-i18n="Start run">启动运行</button>
     </form>
   </dialog>
+  <dialog id="dag-designer" aria-labelledby="dag-title"></dialog>
 </body>
 </html>

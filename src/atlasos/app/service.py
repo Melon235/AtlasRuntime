@@ -35,6 +35,7 @@ from atlasos.app.deterministic import factory as deterministic_factory
 from atlasos.app.live_preflight import FROZEN_RESULTS
 from atlasos.app.patch_review import PatchReview, PatchReviewError
 from atlasos.app.public_tests import PublicTestContract
+from atlasos.app.workbench_projects import ProjectInput
 from atlasos.app.workspace import (
     WorkspaceError,
     WorkspaceSeed,
@@ -161,6 +162,7 @@ class RunRecord:
     finished_at: str | None = None
     #: True when the record was read from disk in this process, so no thread of ours owns it.
     orphaned: bool = False
+    project_input: ProjectInput | None = field(default=None, repr=False)
     main_options: Callable[[GoalRunOptions], GoalRunOptions] | None = field(
         default=None, repr=False
     )
@@ -549,6 +551,7 @@ class AtlasApplicationService:
         max_turns: int,
         budget_tokens: int,
         options: Callable[[GoalRunOptions], GoalRunOptions] | None,
+        project_input: ProjectInput | None = None,
     ) -> RunRecord:
         """Run a reserved Workbench record through the existing Main application path."""
         with self._main_admission_lock:
@@ -568,6 +571,7 @@ class AtlasApplicationService:
                 new_paths=(),
                 workbench_run_id=run_id,
                 main_options=options,
+                project_input=project_input,
             )
             record = self._records[run_id]
         assert record.thread is not None
@@ -586,6 +590,7 @@ class AtlasApplicationService:
         new_paths: tuple[str, ...],
         workbench_run_id: str | None = None,
         main_options: Callable[[GoalRunOptions], GoalRunOptions] | None = None,
+        project_input: ProjectInput | None = None,
     ) -> dict[str, Any]:
         if not (1 <= max_turns <= MAX_MAIN_TURNS):
             raise ApplicationError(f"max_turns must be between 1 and {MAX_MAIN_TURNS}")
@@ -602,8 +607,15 @@ class AtlasApplicationService:
         if interactive and any(self.runs_root.is_relative_to(path) for path in FROZEN_RESULTS):
             raise WorkspaceRejected("set --runs-root outside the frozen experiment directories")
         try:
-            seed = resolve_seed(
-                workspace, roots=self._workspace_roots, interactive=interactive, new_paths=new_paths
+            seed = (
+                project_input.seed
+                if project_input
+                else resolve_seed(
+                    workspace,
+                    roots=self._workspace_roots,
+                    interactive=interactive,
+                    new_paths=new_paths,
+                )
             )
         except WorkspaceError as error:
             raise WorkspaceRejected(str(error)) from error
@@ -651,6 +663,7 @@ class AtlasApplicationService:
             status="SUBMITTED",
             config=config,
             main_options=main_options,
+            project_input=project_input,
         )
         (self.runs_root / run_id).mkdir(parents=True, exist_ok=workbench_run_id is not None)
         self._records[run_id] = record
@@ -852,19 +865,27 @@ class AtlasApplicationService:
         config["runtime_run_id"] = runtime_run_id
         record.config = config
         app_root = self.runs_root / run_id
-        seed = self._resolve_run_seed(config["workspace"])
+        seed = (
+            record.project_input.seed
+            if record.project_input
+            else self._resolve_run_seed(config["workspace"])
+        )
         if seed.as_dict() != config["workspace"]:
             raise WorkspaceRejected("the workspace changed after submission")
         workspace_path = app_root / "workspace"
-        seed_record = materialise(seed, workspace_path)
+        commit = (
+            record.project_input.commit
+            if record.project_input
+            else materialise(seed, workspace_path)["commit"]
+        )
         self._event(
             record,
             "workspace_ready",
             {
-                "name": seed_record["name"],
-                "commit": seed_record["commit"],
-                "files": seed_record["files"],
-                "seed_digest": seed_record["seed_digest"],
+                "name": seed.name,
+                "commit": commit,
+                "files": seed.files,
+                "seed_digest": seed.digest,
             },
         )
         sandbox_config = config.get("sandbox") or {}

@@ -138,6 +138,7 @@
       const node = button("", () => openRun(item.run_id));
       node.dataset.runId = item.run_id;
       node.append(el("strong", label), el("code", item.run_id), status(item.status));
+      if (item.project_name) node.append(el("span", item.project_name));
       node.setAttribute("aria-current", String(item.run_id === active));
       return node;
     }));
@@ -152,6 +153,8 @@
     $("run-heading").replaceChildren(ui("h1", snapshot ? modes[info?.mode] || "Historical execution" : "Run workspace"),
       el("span", snapshot ? snapshot.run_id + " · " + t(view) + " · " : "", "mono"),
       ...(snapshot ? [status(info?.status), el("span", info?.started_at ? " · " + info.started_at : "", "muted")] : []));
+    if (info?.project_name) $("run-heading").append(el("span",
+      t("Run project") + " · " + info.project_name + (info.project_commit ? " · " + info.project_commit.slice(0, 12) : "")));
     $("connection").dataset.status = statusText;
     const translatedStatus = t(statusText);
     if ($("connection").textContent !== translatedStatus) $("connection").textContent = translatedStatus;
@@ -277,6 +280,9 @@
     const {plan, graph, main, run} = snapshot.state;
     const runMode = run?.mode;
     area.replaceChildren();
+    if (run && /^wb-[a-f0-9]{24}$/.test(snapshot.run_id)) {
+      area.append(window.WorkbenchResult.panel(snapshot.run_id, run.status));
+    }
     if (!run) area.append(ui("p", "Run state unavailable at this sequence.", "muted empty-state"));
     if (plan) {
       section(area, "Planner and compilation");
@@ -914,6 +920,7 @@
   $("reload-history").addEventListener("click", () => loadHistory(true));
 
   const form = $("run-form");
+  let designer = null;
   const currentMode = () => capabilities?.modes.find((item) =>
     item.mode === form.mode.value && item.task_type === form.task_type.value);
   const canLaunch = (item) => item?.features.some((feature) =>
@@ -921,7 +928,7 @@
 
   function profileLabel(id, label) {
     const builtIn = {workflow: "Research and review", direct: "Direct coding", dynamic: "Dynamic coding"};
-    for (const [prefix, key] of [["Plan · ", "Plan · {fixture}"], ["Governed coding · ", "Governed coding · {fixture}"]]) {
+    for (const [prefix, key] of [["Design · ", "Custom graph · {fixture}"], ["Plan · ", "Plan · {fixture}"], ["Governed coding · ", "Governed coding · {fixture}"]]) {
       if (label.startsWith(prefix)) return t(key, {fixture: label.slice(prefix.length)});
     }
     return Object.hasOwn(builtIn, id) && label === builtIn[id] ? t(label) : label;
@@ -935,26 +942,61 @@
     return label;
   }
 
-  function formOptions(preserveChoice = false) {
+  function projectCreator(target) {
+    const details = el("details");
+    const input = el("input");
+    input.maxLength = 64;
+    const label = formLabel("Project name");
+    label.append(input);
+    const create = button(t("Create project"), async () => {
+      if (create.disabled) return;
+      create.disabled = true;
+      try {
+        const project = await request("/projects", {method: "POST", headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({name: input.value.trim()})});
+        await refreshCapabilities();
+        formError = null;
+        $("form-error").textContent = "";
+        formOptions(false, "project:" + form.mode.value + ":" + project.id);
+      } catch (error) {
+        formError = error;
+        $("form-error").textContent = errorText(error);
+      } finally { create.disabled = false; }
+    });
+    create.dataset.i18n = "Create project";
+    input.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); create.click(); }
+    });
+    details.append(ui("summary", "New project"), label, create);
+    target.append(details);
+  }
+
+  function formOptions(preserveChoice = false, preferredProfile = null) {
     const current = form.elements.namedItem("profile_id")?.value;
     const item = currentMode();
+    designer = null;
     const target = $("submit-options");
     target.replaceChildren();
     form.querySelector('[type="submit"]').disabled = !canLaunch(item);
+    const projectMode = item?.task_type === "coding" && capabilities.projects_enabled;
+    if (projectMode) projectCreator(target);
     if (!canLaunch(item) || !item.profiles.length) {
       target.append(ui("p", "No Host profile is available for this mode and task type.", "muted"));
       return;
     }
-    const profileControl = formLabel("Host profile");
+    const profileControl = formLabel(projectMode ? "Run project" : "Host profile");
     const profiles = el("select");
     profiles.name = "profile_id";
     for (const profile of item.profiles) {
-      const option = el("option", profileLabel(profile.id, profile.label));
+      const label = profile.project_name || (projectMode && profile.fixtures.length === 1
+        ? profile.fixtures[0] : profileLabel(profile.id, profile.label));
+      const option = el("option", label);
       option.value = profile.id;
-      option.dataset.profileId = profile.id;
+      if (!projectMode) option.dataset.profileId = profile.id;
       option.dataset.label = profile.label;
       profiles.append(option);
     }
+    if (item.profiles.some(p => p.id === preferredProfile)) profiles.value = preferredProfile;
     if (preserveChoice && item.profiles.some((profile) => profile.id === current)) profiles.value = current;
     profiles.addEventListener("change", () => formOptions(true));
     profileControl.append(profiles);
@@ -979,6 +1021,7 @@
         select.append(option);
       }
       label.append(select);
+      if (projectMode && profile.fixtures.length === 1) label.hidden = true;
       target.append(label);
     } else if (item.mode !== "static_dag" || item.task_type !== "no_tools") {
       form.querySelector('[type="submit"]').disabled = true;
@@ -1002,6 +1045,29 @@
         placeholder: '{"nodes":[{"node_id":"final","title":"Summarize","objective":"Summarize the task","profile_alias":"general_worker"}],"final_node":"final"}'});
       label.append(input);
       target.append(label);
+      if (!profile.project_name) designer = window.WorkbenchDesigner.mount(target, profile, input);
+      else input.closest("label").hidden = true;
+    }
+    if (profile.project_name) {
+      const submit = form.querySelector('[type="submit"]');
+      submit.disabled = true;
+      const hint = ui("p", "Loading project…", "muted");
+      target.append(hint);
+      return request("/projects/" + encodeURIComponent(profile.fixtures[0])).then(info => {
+        if (!hint.isConnected) return;
+        const commit = el("input");
+        Object.assign(commit, {type: "hidden", name: "project_commit", value: info.commit});
+        target.append(commit);
+        hint.textContent = t("Starting version") + " · " + info.commit.slice(0, 12) + " · " +
+          t("Each run uses its own sandbox.");
+        if (profile.graph_required) {
+          designer = window.WorkbenchDesigner.mount(target, {...profile, design_paths:info},
+            form.elements.namedItem("graph"));
+        }
+        submit.disabled = false;
+      }).catch(error => {
+        if (hint.isConnected) hint.textContent = errorText(error);
+      });
     }
   }
 
@@ -1013,12 +1079,19 @@
       option.value = item.task_type;
       return option;
     }));
-    if (types.some(canLaunch)) form.task_type.value = types.find(canLaunch).task_type;
+    const coding = capabilities.projects_enabled && types.find(item => item.task_type === "coding");
+    if (coding) form.task_type.value = coding.task_type;
+    else if (types.some(canLaunch)) form.task_type.value = types.find(canLaunch).task_type;
     formOptions();
   }
 
   function refreshCapabilities() {
-    cataloguePromise = request("/capabilities").then((value) => { capabilities = value; return value; });
+    cataloguePromise = request("/capabilities").then((value) => {
+      capabilities = value;
+      $("design-static").hidden = !value.modes.some(item => item.mode === "static_dag" &&
+        canLaunch(item) && item.profiles.some(profile => profile.graph_required));
+      return value;
+    });
     return cataloguePromise;
   }
 
@@ -1026,7 +1099,7 @@
   form.task_type.addEventListener("change", () => formOptions());
   $("new-run").addEventListener("click", async () => {
     try {
-      await (cataloguePromise || refreshCapabilities());
+      await refreshCapabilities();
       taskTypes();
       formError = null;
       $("form-error").textContent = "";
@@ -1037,6 +1110,23 @@
       header();
     }
   });
+  $("design-static").addEventListener("click", async () => {
+    const options = capabilities.modes.filter(item => item.mode === "static_dag" && canLaunch(item)
+      && item.profiles.some(p => p.graph_required));
+    const item = options.find(item => item.task_type === "coding") || options[0];
+    if (!item) return;
+    form.mode.value = "static_dag";
+    taskTypes();
+    form.task_type.value = item.task_type;
+    formOptions();
+    form.elements.namedItem("profile_id").value = item.profiles.find(p => p.graph_required).id;
+    const ready = formOptions(true);
+    formError = null;
+    $("form-error").textContent = "";
+    $("submission").showModal();
+    await ready;
+    if (designer) designer.open();
+  });
   $("close-form").addEventListener("click", () => $("submission").close());
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -1046,8 +1136,9 @@
     formError = null;
     $("form-error").textContent = "";
     try {
-      if (values.graph) {
-        try { values.graph = JSON.parse(values.graph); } catch { throw uiError("Enter valid Plan IR JSON."); }
+      if (designer) {
+        try { values.graph = designer.build(values.goal); }
+        catch (error) { throw uiError(error instanceof SyntaxError ? "Enter valid Plan IR JSON." : error.message); }
       }
       for (const key of ["budget_tokens", "max_turns"]) if (Object.hasOwn(values, key)) values[key] = Number(values[key]);
       control.disabled = true;

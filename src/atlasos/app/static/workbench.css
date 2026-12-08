@@ -191,3 +191,28 @@ dialog textarea[name="graph"] { font-family: var(--mono); }
   .history nav { max-height: 9.5rem; }
   .transport { align-items: center; }
 }
+
+.wb-result { margin: 0 0 1rem; padding: 1rem; border: 1px solid currentColor; border-radius: .5rem; min-width: 0; }
+.wb-result pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.6; }
+.wb-result li { overflow-wrap: anywhere; user-select: all; }
+
+#dag-designer { width: min(1040px, calc(100% - 2rem)); }
+.dag-columns { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(235px, 1fr); gap: 1rem; margin: 1rem 0; }
+.dag-left { min-width: 0; border: 1px solid var(--rule); border-radius: .5rem; background: var(--chrome); }
+.dag-board { overflow: auto; height: 100%; max-height: 56vh; }
+.dag-layout { position: relative; display: flex; gap: 30px; padding: 1rem; width: max-content; min-height: 100%; }
+.dag-layout canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.dag-wave { display: flex; flex-direction: column; justify-content: center; gap: 1rem; z-index: 1; }
+.dag-node { width: 8.2rem; min-height: 4rem; display: grid; text-align: left; align-content: center; gap: .25rem; background: var(--surface); overflow-wrap: anywhere; }
+.dag-node[aria-pressed=true] { border-color: var(--blue); background: var(--raised); }
+.dag-node small { color: var(--muted); }
+.dag-detail { display: grid; gap: .55rem; align-content: start; }
+.dag-detail fieldset { min-width: 0; max-height: 9rem; overflow-y: auto; border: 1px solid var(--rule); border-radius: .4rem; }
+label.dag-check { display: flex; align-items: center; gap: .45rem; overflow-wrap: anywhere; }
+.dag-check input { width: auto; }
+.dag-error { color: var(--red); }
+.dag-error:empty { display:none; }
+@media (max-width: 720px) {
+  .dag-columns { grid-template-columns: minmax(0,1fr); }
+  .dag-board { max-height: 12rem; }
+}

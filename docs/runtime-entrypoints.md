@@ -8,7 +8,10 @@
 | `atlas run ... --mode workflow` | ApplicationService → 固定研究 / 评审 AtlasWorkflow | 内置 Static DAG，不是任意 DAG 文件 CLI |
 | `atlas run ... --mode main_direct` | `main_driven.run_goal` → 单 Main | 不创建委派工具；需已授权工作区 / Provider |
 | `atlas run ... --mode main_dynamic` | 同一 Main 路径 → DelegationRouter → Worker waves | 提案不等于派发，受 Host / 预算约束 |
+| Workbench 自定义 Static DAG（无工具） | 静态 DAG 设计器 → PlanningRun.freeze_static → PlannedExecutionAdapter | 用户指定节点、依赖、输出传递与最终节点；不调用 Planner |
 | Workbench Static / Planned Coding | Host `--workbench-fixture` 声明 → admission / compiler → graph executor | 固定 Git fixture、路径权限、单 Writer、封存与验证；没有 `--mode planned_dag` CLI 参数 |
+
+`atlas web --projects-root <目录>` 启用编码运行的项目选择和新建。该目录的直接子目录可以是已有的、具有干净提交的独立 Git 工作树。新建项目包含已提交的 `main.py`。四种编码模式共用项目目录，固定提交及准入文件，每次运行各自创建沙箱并把导出保存在运行目录中。要让后续运行使用某次产物，先将选定的修改提交到项目。确定性配置仅提供 Main 项目模式。
 
 `atlas web --local-mcp` 启用可信本地工具 profile，不接受来自页面的任意 Server 命令。
 保留 `--read-only`、`--provider deterministic`、`--no-sandbox` 等已有显式开关；后者表示 Host 执行，不能描述为隔离环境。

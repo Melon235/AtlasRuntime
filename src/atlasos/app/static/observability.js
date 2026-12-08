@@ -193,6 +193,9 @@
   }
   function tracePanel() {
     const root = el("div", null, "obs-trace-layout"), main = el("div"), side = el("aside", null, "obs-node-detail");
+    if (data.source_kind !== "historical_replay" && /^wb-[a-f0-9]{24}$/.test(data.run_id)) {
+      main.append(window.WorkbenchResult.panel(data.run_id, data.status));
+    }
     const graph = block("执行关系");
     if (data.mode === "planned_dag") {
       const steps = el("div", null, "obs-pipeline");

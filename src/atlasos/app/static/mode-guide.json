@@ -40,8 +40,8 @@
         "未预见步骤的适应能力有限。"
       ],
       "entry": "atlas run \"任务说明\" --mode workflow\natlas web --workbench-fixture <host-fixture.json>",
-      "entryNote": "workflow 使用应用内置研究/评审固定图，不是任意 DAG 文件 CLI。自定义固定 Coding 图通过现有 Workbench 的 Static DAG / Coding 表单和 Host fixture 提交；需已有对应能力授权。",
-      "source": "src/atlasos/app/cli.py:run_task; workbench.py:StaticCodingIntent / _workflow / _graph",
+      "entryNote": "workflow 使用应用内置研究/评审固定图，不是任意 DAG 文件 CLI。在执行工作台的「静态 DAG 设计器」中编辑节点与连线，可选择无工具或编码任务。编码节点按 Host 授权使用沙箱文件工具。",
+      "source": "src/atlasos/app/cli.py:run_task; workbench.py:StaticGraphIntent / _workflow / _graph",
       "example": "replay-v1-048",
       "en": {
         "tagline": "Known workflow, fixed execution graph",
@@ -71,7 +71,7 @@
           "Requires prior manual decomposition.",
           "Limited adaptation to unforeseen steps."
         ],
-        "entryNote": "workflow uses the built-in research/review DAG, not an arbitrary DAG-file CLI. Custom fixed Coding graphs use the Workbench Static DAG / Coding form with a Host fixture and corresponding authorization."
+        "entryNote": "workflow uses the built-in research/review DAG, not an arbitrary DAG-file CLI. Open the Static DAG designer to edit nodes, dependencies, and the final node. Choose no-tools or Coding; sandbox file access follows the Host grants."
       }
     },
     {

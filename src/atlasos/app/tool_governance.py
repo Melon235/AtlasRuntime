@@ -29,6 +29,7 @@ from anycode.types import (
 from atlasos.actions import DEFAULT_MAPPINGS, ActionCatalog, ActionMapping, ActionPolicy, ActionRule
 from atlasos.actions.binding import action_digest, input_digest
 from atlasos.app import workbench_projection as p
+from atlasos.app import workbench_result
 from atlasos.app.coding import ScriptedAdapter
 from atlasos.approvals.models import ApprovalChallenge, ReviewerIdentity
 from atlasos.approvals.resume import resume_execution_suspension
@@ -355,6 +356,8 @@ async def execute(workbench: Workbench, run: ActiveRun, intent: MCPIntent) -> st
         denied = intent.scenario == "denied" or any(
             c.state == "REJECTED" for c in approvals.list_all() if c.run_id == log.run_id
         )
+        files = [root / "local-mcp-state" / "note.json"] if intent.scenario == "write" else []
+        workbench_result.save(root, result.output, files)
         return (
             "failed"
             if resumed_error or failures or denied or result.terminal_phase == "failed"

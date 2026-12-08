@@ -110,6 +110,8 @@ def test_real_mcp_write_waits_then_exactly_once_or_never(tmp_path: Path, decisio
         "completed" if decision == "APPROVED" else "failed"
     ), final
     assert decide(client, run, held, decision).status_code == 200
+    delivery = client.get(f"{PREFIX}/runs/{run}/result").json()
+    assert delivery["files"] == ([str(state / "note.json")] if decision == "APPROVED" else [])
     if decision == "APPROVED":
         assert len((state / "writes.jsonl").read_text().splitlines()) == 1
         assert (

@@ -9,7 +9,7 @@ import re
 import threading
 import uuid
 from collections.abc import AsyncIterator, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from ipaddress import IPv6Address, ip_address
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal
@@ -23,6 +23,7 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from atlasos.app import workbench_projection as project
+from atlasos.app import workbench_result
 from atlasos.app.coding import ScriptedAdapter
 from atlasos.app.goal_sandbox import GoalSandboxOptions
 from atlasos.app.main_driven import GoalRunOptions
@@ -39,6 +40,8 @@ from atlasos.app.service import (
     _pricing,
     _workflow,
 )
+from atlasos.app.workbench_projects import ProjectCatalog, ProjectInput, project_id
+from atlasos.app.workspace import WorkspaceError, WorkspaceSeed
 from atlasos.config import AtlasConfig, ContextConfig, PlacementConfig, ProviderConfig
 from atlasos.integrations.deepseek import DeepSeekAdapter
 from atlasos.metrics.models import InferenceObservation
@@ -63,8 +66,11 @@ from atlasos.runtime import AtlasRuntime
 if TYPE_CHECKING:
     from atlasos.app.tool_governance import MCPHost
 
+Mode = Literal["static_dag", "planned_dag", "main_direct", "main_dynamic"]
+TaskType = Literal["no_tools", "coding", "mcp"]
+
 PREFIX = "/api/workbench/v1"
-_MODELS = (
+_MODELS: tuple[tuple[Mode, TaskType], ...] = (
     ("static_dag", "no_tools"),
     ("static_dag", "coding"),
     ("planned_dag", "no_tools"),
@@ -77,8 +83,6 @@ _BODY_LIMIT = 256 * 1024
 _GRAPH_DIRECTORY = "graph"
 _NEW_RUN = re.compile(r"wb-[a-f0-9]{24}")
 _LOG = logging.getLogger(__name__)
-Mode = Literal["static_dag", "planned_dag", "main_direct", "main_dynamic"]
-TaskType = Literal["no_tools", "coding", "mcp"]
 AdapterFactory = Callable[[str], LLMAdapter]
 MainOptions = Callable[[GoalRunOptions], GoalRunOptions]
 BudgetLimit = Annotated[int, Field(ge=1, le=2_000_000, strict=True)]
@@ -100,12 +104,13 @@ class WorkflowIntent(Intent):
 
 class WithFixture(Intent):
     fixture_id: Alias
+    project_commit: str | None = Field(default=None, pattern=r"^[a-f0-9]{40}$")
     budget_tokens: BudgetLimit = DEFAULT_BUDGET_TOKENS
 
 
-class StaticCodingIntent(WithFixture):
+class StaticGraphIntent(WithFixture):
     mode: Literal["static_dag"]
-    task_type: Literal["coding"]
+    task_type: Literal["no_tools", "coding"]
     graph: RawPlanCandidate
 
 
@@ -127,14 +132,19 @@ class MCPIntent(Intent):
     value: str = Field(default="Owner approved local task", min_length=1, max_length=80)
 
 
+class NewProject(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    name: str = Field(min_length=1, max_length=64)
+
+
 class MCPDecision(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     decision: Literal["APPROVED", "REJECTED"]
     expected_version: int = Field(ge=0)
 
 
-_INTENT = TypeAdapter(WorkflowIntent | StaticCodingIntent | PlannedIntent | MainIntent | MCPIntent)
-RequestIntent = WorkflowIntent | StaticCodingIntent | PlannedIntent | MainIntent | MCPIntent
+_INTENT = TypeAdapter(WorkflowIntent | StaticGraphIntent | PlannedIntent | MainIntent | MCPIntent)
+RequestIntent = WorkflowIntent | StaticGraphIntent | PlannedIntent | MainIntent | MCPIntent
 
 
 @dataclass(frozen=True)
@@ -162,6 +172,7 @@ class FixtureDeclaration(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    file_tools: bool = False
     id: Alias
     repository: Path
     commit_sha: str = Field(pattern=r"^[a-f0-9]{40}$")
@@ -190,7 +201,7 @@ def read_workbench_fixture(
         write_paths=tuple(data.write_paths),
         protected_paths=tuple(data.protected_paths),
         sandbox=GoalSandboxOptions(image=sandbox_image)
-        if sandbox_enabled and data.write_paths
+        if sandbox_enabled and (data.file_tools or data.write_paths)
         else None,
         public_evidence=data.public_evidence,
     )
@@ -216,16 +227,20 @@ class WorkbenchProfile:
     turns_ceiling: int = 40
     mcp_host: MCPHost | None = None
 
+    project_name: str | None = None
+    custom_graph: bool = False
+
     def __post_init__(self) -> None:
         if (
             (self.mode, self.task_type) not in _MODELS
             or project.identifier(self.id) is None
             or not 1 <= self.budget_default <= self.budget_ceiling <= 2_000_000
             or not 1 <= self.turns_default <= self.turns_ceiling <= 40
-            or (self.is_graph and self.fixture is None)
+            or (self.is_graph and self.fixture is None and not self.project_name)
             or (
                 self.is_graph
                 and self.can_cancel
+                and not self.project_name
                 and (not self.fixture or self.fixture.sandbox is None)
             )
             or (self.task_type == "mcp" and self.mcp_host is None)
@@ -235,7 +250,9 @@ class WorkbenchProfile:
     @property
     def is_graph(self) -> bool:
         return (
-            self.mode == "planned_dag" or self.mode == "static_dag" and self.task_type == "coding"
+            self.mode == "planned_dag"
+            or self.mode == "static_dag"
+            and (self.task_type == "coding" or self.custom_graph)
         )
 
     @property
@@ -251,13 +268,20 @@ class WorkbenchProfile:
     def public(self) -> dict[str, Any]:
         return {
             "id": self.id,
+            "project_name": self.project_name,
             "label": self.label,
             "mode": self.mode,
             "task_type": self.task_type,
             "fixtures": list(self.fixtures),
-            "graph_required": self.mode == "static_dag" and self.can_cancel,
+            "graph_required": self.mode == "static_dag" and self.is_graph,
+            "design_paths": {
+                "read": sorted(self.fixture.snapshot.tracked_files),
+                "write": sorted(self.fixture.write_paths),
+            }
+            if self.fixture and self.fixture.public_evidence and self.task_type == "coding"
+            else None,
             "budget_default": None
-            if self.mode == "static_dag" and not self.can_cancel
+            if self.mode == "static_dag" and not self.is_graph
             else self.budget_default,
             "max_turns_default": self.turns_default
             if self.mode in {MAIN_DIRECT, MAIN_DYNAMIC}
@@ -283,6 +307,7 @@ class ActiveRun:
     task: asyncio.Task[str] | None = None
     loop: asyncio.AbstractEventLoop | None = None
     cancel_receipt: dict[str, Any] | None = None
+    project_input: ProjectInput | None = None
 
 
 class Workbench:
@@ -294,10 +319,16 @@ class Workbench:
         *,
         read_only: bool,
         fixtures: tuple[WorkbenchFixture, ...] = (),
+        projects_root: Path | None = None,
     ) -> None:
         self.service = service
         self.replay_service = replay
         self.read_only = read_only
+        self.projects = (
+            ProjectCatalog(projects_root)
+            if projects_root and not read_only and service.sandbox_enabled and profiles is None
+            else None
+        )
         configured = self.default_profiles(fixtures) if profiles is None else profiles
         self.profiles = {profile.id: profile for profile in configured}
         if len(self.profiles) != len(configured):
@@ -350,6 +381,17 @@ class Workbench:
                     context_protocol="unified_v1",
                 )
             )
+            graph_profiles.append(
+                WorkbenchProfile(
+                    f"static:{alias}",
+                    "static_dag",
+                    "no_tools",
+                    f"Design · {alias}",
+                    custom_graph=True,
+                    fixture=fixture,
+                    context_protocol="unified_v1",
+                )
+            )
             if fixture.sandbox is not None:
                 for mode in ("static_dag", "planned_dag"):
                     graph_profiles.append(
@@ -364,7 +406,22 @@ class Workbench:
                     )
         return (*defaults, *graph_profiles)
 
+    def _project_profile(self, mode: Mode, key: str, name: str) -> WorkbenchProfile:
+        return WorkbenchProfile(
+            f"project:{mode}:{key}",
+            mode,
+            "coding",
+            name,
+            model=DETERMINISTIC_MODEL
+            if self.service.provider == DETERMINISTIC_PROVIDER
+            else "deepseek-chat",
+            workspaces=(key,),
+            project_name=name,
+            context_protocol="unified_v1" if mode.endswith("_dag") else "legacy",
+        )
+
     def capabilities(self) -> dict[str, Any]:
+        projects = self.projects.names() if self.projects else {}
         modes = []
         for mode, task_type in _MODELS:
             profiles = [
@@ -372,6 +429,12 @@ class Workbench:
                 for profile in self.profiles.values()
                 if (profile.mode, profile.task_type) == (mode, task_type)
             ]
+            if task_type == "coding" and (
+                self.service.provider != DETERMINISTIC_PROVIDER or not mode.endswith("_dag")
+            ):
+                profiles.extend(
+                    self._project_profile(mode, key, name) for key, name in projects.items()
+                )
             enabled = not self.read_only and any(
                 profile.fixtures
                 or profile.mcp_host is not None
@@ -416,10 +479,27 @@ class Workbench:
                     ],
                 }
             )
-        return {"schema_version": 1, "read_only": self.read_only, "modes": modes}
+        return {
+            "schema_version": 1,
+            "read_only": self.read_only,
+            "modes": modes,
+            "projects_enabled": self.projects is not None,
+        }
 
     def _profile(self, intent: RequestIntent) -> WorkbenchProfile:
         profile = self.profiles.get(intent.profile_id)
+        if (
+            self.projects
+            and isinstance(intent, WithFixture)
+            and intent.task_type == "coding"
+            and intent.profile_id == f"project:{intent.mode}:{intent.fixture_id}"
+            and (
+                self.service.provider != DETERMINISTIC_PROVIDER or not intent.mode.endswith("_dag")
+            )
+        ):
+            name = self.projects.names().get(intent.fixture_id)
+            if name is not None:
+                profile = self._project_profile(intent.mode, intent.fixture_id, name)
         if profile is None or (intent.mode, intent.task_type) != (profile.mode, profile.task_type):
             raise WorkbenchError(
                 422,
@@ -427,6 +507,15 @@ class Workbench:
                 "PROFILE_UNAVAILABLE",
                 "Choose an available Host profile.",
                 field="profile_id",
+            )
+        if intent.mode == "static_dag" and profile.is_graph != isinstance(
+            intent, StaticGraphIntent
+        ):
+            raise WorkbenchError(
+                422,
+                "request",
+                "GRAPH_PROFILE_MISMATCH",
+                "Choose a custom graph profile for a user-authored graph.",
             )
         if isinstance(intent, WithFixture):
             if intent.fixture_id not in profile.fixtures:
@@ -470,13 +559,41 @@ class Workbench:
             )
         return profile
 
+    def project_seed(self, name: str) -> WorkspaceSeed:
+        assert self.projects is not None
+        try:
+            return self.projects.seed(name)
+        except (OSError, WorkspaceError) as exc:
+            raise WorkbenchError(
+                422,
+                "request",
+                "PROJECT_UNAVAILABLE",
+                "Select a clean, supported Git project with committed files.",
+            ) from exc
+
     def submit(self, intent: RequestIntent) -> dict[str, Any]:
         profile = self._profile(intent)
+        seed = self.project_seed(profile.project_name) if profile.project_name else None
+        if (
+            isinstance(intent, WithFixture)
+            and intent.project_commit
+            and (not seed or intent.project_commit != seed.head)
+        ):
+            raise WorkbenchError(409, "request", "PROJECT_CHANGED", "Refresh the project version.")
         run_id = f"wb-{uuid.uuid4().hex[:24]}"
         root = self.service.runs_root / run_id
-        root.mkdir(exist_ok=False)
+        prepared = None
+        if seed:
+            try:
+                prepared = ProjectInput.freeze(seed, root)
+            except WorkspaceError as exc:
+                raise WorkbenchError(
+                    409, "request", "PROJECT_CHANGED", "Refresh the project version."
+                ) from exc
+        else:
+            root.mkdir(exist_ok=False)
         journal = project.RunJournal(root)
-        run = ActiveRun(journal, profile)
+        run = ActiveRun(journal, profile, project_input=prepared)
         journal.append(
             "run",
             project.summary(
@@ -487,6 +604,13 @@ class Workbench:
                 status="queued",
                 cancel="available" if profile.can_cancel else "unavailable",
                 created_at=project.now(),
+            )
+            | (
+                {"project_name": seed.name, "project_commit": seed.head}
+                if seed
+                else {"project_name": intent.fixture_id}
+                if isinstance(intent, WithFixture)
+                else {}
             ),
         )
         snapshot = journal.detail()
@@ -578,7 +702,7 @@ class Workbench:
                 status = "cancelled"
             if status == "waiting_approval" and isinstance(intent, MCPIntent):
                 self.pending_mcp[log.run_id] = (run, intent)
-            if run.profile.is_graph and run.profile.can_cancel:
+            if run.profile.is_graph and run.profile.can_cancel and run.profile.fixture:
                 self._project_graph_artifact(run)
             log.append(
                 "run",
@@ -767,6 +891,7 @@ class Workbench:
                 if (view := project.context_view(key, key, raw, None, allow_refs=False)) is not None
             ]
         log.append("context", {"protocol": protocol, "views": views}, "context_metadata")
+        workbench_result.save(log.run_dir, result.final_output)
         return result.status
 
     @staticmethod
@@ -799,7 +924,7 @@ class Workbench:
 
         return on_progress
 
-    async def _graph(self, run: ActiveRun, intent: StaticCodingIntent | PlannedIntent) -> str:
+    async def _graph(self, run: ActiveRun, intent: StaticGraphIntent | PlannedIntent) -> str:
         from atlasos.app.observability import WorkbenchRequests, observe_adapter
 
         log = run.journal
@@ -812,9 +937,26 @@ class Workbench:
             return observe_adapter(self._adapter(profile, agent), requests, agent)
 
         fixture = profile.fixture
+        if run.project_input:
+            seed = run.project_input.seed
+            # Only approved files enter the sandbox, including its Git history.
+            directory = log.run_dir / "workspace"
+            pin = await asyncio.to_thread(
+                RepoSnapshot.from_directory,
+                directory,
+                snapshot_id=intent.fixture_id,
+                commit_sha=run.project_input.commit,
+                tracked_files=seed.tracked_files,
+            )
+            fixture = WorkbenchFixture(
+                pin,
+                write_paths=seed.write_scope,
+                sandbox=GoalSandboxOptions(image=self.service.sandbox_image),
+            )
+            run.profile = replace(profile, fixture=fixture)
         assert fixture is not None
         pin = fixture.snapshot
-        origin = "host_candidate" if isinstance(intent, StaticCodingIntent) else "planner"
+        origin = "host_candidate" if isinstance(intent, StaticGraphIntent) else "planner"
         plan_state = {
             "state": "preparing",
             "origin": origin,
@@ -853,7 +995,7 @@ class Workbench:
                 sandbox=fixture.sandbox,
                 protected_paths=fixture.protected_paths,
             )
-            if isinstance(intent, StaticCodingIntent):
+            if isinstance(intent, StaticGraphIntent):
                 log.append("plan", {**plan_state, "state": "validating"})
                 plan = await asyncio.to_thread(
                     graph_run.prepare_static, intent.graph, model=profile.model
@@ -869,16 +1011,24 @@ class Workbench:
             planning_run = PlanningRun(
                 request, explorer=explorer, limit_tokens=intent.budget_tokens
             )
-            log.append("plan", {**plan_state, "state": "proposing"}, "planner")
-            proposal = await planning_run.propose(
-                adapter=observed_adapter("planner"), config=PlannerConfig(model=profile.model)
-            )
-            if proposal.candidate is not None:
-                plan_state["proposal_nodes"] = [node.node_id for node in proposal.candidate.nodes]
-                log.append("plan", {**plan_state, "state": "proposal_received"}, "planner")
-            log.append("budget", project.budget(planning_run.budget_snapshot()), "budget")
-            log.append("plan", {**plan_state, "state": "compiling"}, "planner")
-            plan = await asyncio.to_thread(planning_run.freeze, model=profile.model)
+            if isinstance(intent, StaticGraphIntent):
+                log.append("plan", {**plan_state, "state": "validating"})
+                plan = await asyncio.to_thread(
+                    planning_run.freeze_static, intent.graph, model=profile.model
+                )
+            else:
+                log.append("plan", {**plan_state, "state": "proposing"}, "planner")
+                proposal = await planning_run.propose(
+                    adapter=observed_adapter("planner"), config=PlannerConfig(model=profile.model)
+                )
+                if proposal.candidate is not None:
+                    plan_state["proposal_nodes"] = [
+                        node.node_id for node in proposal.candidate.nodes
+                    ]
+                    log.append("plan", {**plan_state, "state": "proposal_received"}, "planner")
+                log.append("budget", project.budget(planning_run.budget_snapshot()), "budget")
+                log.append("plan", {**plan_state, "state": "compiling"}, "planner")
+                plan = await asyncio.to_thread(planning_run.freeze, model=profile.model)
         log.append(
             "plan",
             {**plan_state, "state": "frozen", "plan_digest": plan.plan_digest},
@@ -894,6 +1044,13 @@ class Workbench:
             result = await graph_run.execute(
                 plan, worker_adapter_factory=factory, oracle=fixture.oracle, on_progress=progress
             )
+            seal = result.seal
+            files = (
+                [seal.patch_path, *(seal.candidate_root / p for p in seal.changed_paths)]
+                if seal
+                else []
+            )
+            workbench_result.save(log.run_dir, result.execution.final_output, files)
             self._project_graph_result(run, result.execution)
             return result.execution.status
         assert planning_run is not None
@@ -903,6 +1060,7 @@ class Workbench:
             adapter_factory=factory,
             on_progress=progress,
         )
+        workbench_result.save(log.run_dir, execution.final_output)
         self._project_graph_result(run, execution)
         return execution.status
 
@@ -1085,7 +1243,8 @@ class Workbench:
             log.run_id,
             intent.goal.strip(),
             mode=intent.mode,
-            workspace=intent.fixture_id,
+            workspace=run.project_input.seed.name if run.project_input else intent.fixture_id,
+            project_input=run.project_input,
             budget_tokens=intent.budget_tokens,
             max_turns=intent.max_turns,
             options=run.profile.main_options,
@@ -1093,6 +1252,8 @@ class Workbench:
         session = project.obj(record.session)
         if session:
             main = project.obj(session.get("main"))
+            files = await asyncio.to_thread(workbench_result.main_files, log.run_dir, session)
+            workbench_result.save(log.run_dir, main.get("output"), files)
             dynamic_data = project.obj(session.get("dynamic_context"))
             renders = project.obj(dynamic_data.get("renders"))
             observations = []
@@ -1616,6 +1777,37 @@ def create_workbench_router(workbench: Workbench) -> APIRouter:
     def capabilities() -> dict[str, Any]:
         return workbench.capabilities()
 
+    @router.post("/projects", status_code=201)
+    def create_project(body: NewProject) -> dict[str, str]:
+        require_writer()
+        if workbench.projects is None:
+            raise WorkbenchError(403, "permission", "PROJECTS_DISABLED", "Projects are disabled.")
+        try:
+            with workbench.lock:
+                workbench.projects.create(body.name)
+        except FileExistsError as exc:
+            raise WorkbenchError(
+                409, "request", "PROJECT_EXISTS", "Project already exists."
+            ) from exc
+        except WorkspaceError as exc:
+            raise WorkbenchError(
+                422, "request", "INVALID_PROJECT", "Check the project name and repository."
+            ) from exc
+        return {"id": project_id(body.name), "name": body.name}
+
+    @router.get("/projects/{key}")
+    def project_info(key: str) -> dict[str, Any]:
+        name = workbench.projects.names().get(key) if workbench.projects else None
+        if name is None:
+            raise WorkbenchError(404, "request", "PROJECT_UNAVAILABLE", "Unknown project.")
+        seed = workbench.project_seed(name)
+        return {
+            "name": name,
+            "commit": seed.head,
+            "read": seed.tracked_files,
+            "write": seed.write_scope,
+        }
+
     @router.get("/mcp")
     def mcp_catalog() -> dict[str, Any]:
         return {
@@ -1688,6 +1880,14 @@ def create_workbench_router(workbench: Workbench) -> APIRouter:
     @router.get("/runs/{run_id}")
     def detail(run_id: str) -> dict[str, Any]:
         return workbench.detail(run_id)
+
+    @router.get("/runs/{run_id}/result")
+    def result(run_id: str) -> dict[str, Any]:
+        # Public replay stays metadata-only. The local execution UI owns the deliverables.
+        require_writer()
+        if workbench._journal(run_id) is None:
+            raise WorkbenchError(404, "unavailable", "RUN_UNAVAILABLE", "No local run result.")
+        return workbench_result.load(workbench.service.runs_root / run_id)
 
     @router.post("/runs/{run_id}/cancel", status_code=202)
     def cancel(run_id: str) -> dict[str, Any]:

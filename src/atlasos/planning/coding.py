@@ -190,10 +190,8 @@ class GraphCodingRun:
         self._mode: Mode | None = None
 
     def prepare_static(self, candidate: RawPlanCandidate, *, model: str) -> FrozenExecutionPlan:
-        self._snapshot.verify()
-        self._run._check_host()
         self._check_final_role(candidate)
-        plan = self._run._freeze_candidate(candidate, model=model, host_tools=self._tools_for)
+        plan = self._run.freeze_static(candidate, model=model, host_tools=self._tools_for)
         self._check_stages(plan)
         self._mode = "static"
         return plan

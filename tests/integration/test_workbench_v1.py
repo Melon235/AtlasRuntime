@@ -216,6 +216,23 @@ def test_runtime_entries(tmp_path: Path, mode: Mode, task_type: TaskType) -> Non
         ).json()
     assert projected == state
 
+    result_url = f"{PREFIX}/runs/{start['run_id']}/result"
+    delivery = client.get(result_url).json()
+    assert delivery["recorded"] and delivery["answer"].strip()
+    # A fresh server reads the same result without the worker or its live adapter.
+    assert _client(create_app(**app_args)).get(result_url).json() == delivery
+    files = [Path(path) for path in delivery["files"]]
+    assert all(path.is_absolute() and path.is_file() for path in files)
+    if task_type == "no_tools":
+        assert not files
+    if mode == "planned_dag":
+        assert delivery["answer"] == "Summary"
+    if mode.endswith("_dag") and task_type == "coding":
+        assert {"workspace.patch", Path(_CODE).name} <= {p.name for p in files}
+    if mode == "main_direct":
+        assert any(p.name == "answer.txt" for p in files)
+    assert _client(create_app(**app_args, read_only=True)).get(result_url).status_code == 403
+
     if mode == "main_direct":
         assert state["main"]["rounds"] is None and state["graph"] is None
     elif mode == "main_dynamic":
@@ -238,6 +255,73 @@ def test_runtime_entries(tmp_path: Path, mode: Mode, task_type: TaskType) -> Non
         assert oracle.status_code == 200
         assert json.loads(oracle.json()["text"]) == state["evidence"]["oracle"]
         assert client.get(f"{PREFIX}/runs/{start['run_id']}/artifacts/private").status_code == 404
+
+
+def test_designed_static_workflow_uses_submitted_dependencies(tmp_path: Path) -> None:
+    fixture, _ = _graph_fixture(tmp_path)
+    profile = WorkbenchProfile(
+        "design",
+        "static_dag",
+        "no_tools",
+        "Designed",
+        custom_graph=True,
+        fixture=fixture,
+        adapter_factory=_factory(_readonly_candidate()),
+        context_protocol="unified_v1",
+    )
+    client = _client(
+        create_app(
+            runs_root=tmp_path / "runs", sandbox_enabled=False, workbench_profiles=(profile,)
+        )
+    )
+    body = {
+        "mode": "static_dag",
+        "task_type": "no_tools",
+        "profile_id": "design",
+        "fixture_id": "csv",
+        "graph": {
+            "nodes": [
+                {
+                    "node_id": key,
+                    "title": key,
+                    "objective": "Review this task",
+                    "profile_alias": "general_worker",
+                }
+                for key in ("inspect", "verify", "final")
+            ],
+            "execution_edges": [
+                {"source_node": key, "target_node": "final"} for key in ("inspect", "verify")
+            ],
+            "context_bindings": [
+                {
+                    "source_kind": "task_output",
+                    "producer_node": key,
+                    "consumer_node": "final",
+                    "input_slot": "from_" + key,
+                }
+                for key in ("inspect", "verify")
+            ],
+            "final_node": "final",
+        },
+    }
+    result = _terminal(client, _submit(client, **body)["run_id"])
+    state = result["state"]
+    assert state["run"]["status"] == "completed", state
+    assert state["plan"]["origin"] == "host_candidate"
+    assert [n["node_id"] for n in state["graph"]["nodes"] if n["is_final"]] == ["final"]
+    assert len([e for e in state["graph"]["edges"] if e["kind"] == "binding"]) == 2
+    assert not any(r["role"] == "planner" for r in state["observations"]["requests"])
+    assert client.get(f"{PREFIX}/runs/{result['run_id']}/result").json()["answer"] == "Summary"
+    denied = client.post(
+        f"{PREFIX}/runs",
+        json={
+            "mode": "static_dag",
+            "task_type": "no_tools",
+            "goal": "Review",
+            "profile_id": "design",
+        },
+    )
+    assert denied.status_code == 422
 
 
 def test_workbench_sse_origin_and_replay_boundaries(tmp_path: Path) -> None:
@@ -462,3 +546,133 @@ def test_main_dynamic_uses_only_the_explicit_previous_handoff(tmp_path: Path) ->
     assert "private alpha evidence" not in str(state)
     assert state["context"]["views"] and all(not item["refs"] for item in state["context"]["views"])
     assert fake.destroy_count == 1
+
+
+def test_shared_project_runs_and_restart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from atlasos.app import workbench
+    from atlasos.app.workspace import run_git
+
+    root = tmp_path / "projects"
+
+    def application(*, read_only: bool = False, sandbox_enabled: bool = True) -> FastAPI:
+        return create_app(
+            runs_root=tmp_path / "runs",
+            projects_root=root,
+            read_only=read_only,
+            sandbox_enabled=sandbox_enabled,
+        )
+
+    app = application()
+    client = _client(app)
+    name = "运费测试"
+    endpoint = f"{PREFIX}/projects"
+    response = client.post(endpoint, json={"name": name})
+    assert response.status_code == 201, response.text
+    key = response.json()["id"]
+    assert client.post(endpoint, json={"name": name}).status_code == 409
+    assert client.post(endpoint, json={"name": "../elsewhere"}).status_code == 422
+    assert (
+        _client(application(read_only=True)).post(endpoint, json={"name": "x"}).status_code == 403
+    )
+    assert (
+        _client(application(sandbox_enabled=False)).post(endpoint, json={"name": "x"}).status_code
+        == 403
+    )
+    assert _client(application()).get(f"{endpoint}/{key}").json()["write"] == ["main.py"]
+    old_head = client.get(f"{endpoint}/{key}").json()["commit"]
+    source = root / name
+    for filename in (_CODE, _TEST):
+        target = source / filename
+        target.parent.mkdir(exist_ok=True, parents=True)
+        target.write_bytes((_FIXTURE / filename).read_bytes())
+    assert run_git(source, "add", "--all").returncode == 0
+    assert run_git(source, "commit", "--no-gpg-sign", "-m", "Add sample").returncode == 0
+    head = client.get(f"{endpoint}/{key}").json()["commit"]
+    catalogue = client.get(f"{PREFIX}/capabilities").json()["modes"]
+    modes = {m["mode"] for m in catalogue if any(p["project_name"] == name for p in m["profiles"])}
+    assert modes == {"static_dag", "planned_dag", "main_direct", "main_dynamic"}
+
+    candidate = _candidate()
+    graph_fake = GraphFakeSandboxProvider(tmp_path / "graph-fake", shell="git-bash")
+    main_fake = FakeSandboxProvider(tmp_path / "main-fake")
+    rig = DynamicRig()
+    rig.main_script = [_text("Done")]
+
+    def options(config: GoalRunOptions) -> GoalRunOptions:
+        return replace(
+            config,
+            sandbox=sandbox_options(config.workspace_root, lambda _: main_fake),
+            provider_factory=rig.build,
+        )
+
+    wb = app.state.workbench
+    profile_for = wb._project_profile
+
+    def profile(mode, key, name):
+        return replace(
+            profile_for(mode, key, name), adapter_factory=_factory(candidate), main_options=options
+        )
+
+    monkeypatch.setattr(wb, "_project_profile", profile)
+    monkeypatch.setattr(
+        workbench,
+        "GoalSandboxOptions",
+        lambda **_: GoalSandboxOptions(
+            provider="fake", require_real=False, provider_factory=lambda _: graph_fake
+        ),
+    )
+    ids = set()
+    for mode in sorted(modes):
+        body = {
+            "mode": mode,
+            "task_type": "coding",
+            "profile_id": f"project:{mode}:{key}",
+            "fixture_id": key,
+            "project_commit": head,
+        }
+        if mode == "static_dag":
+            body["graph"] = candidate.model_dump(mode="json")
+        response = client.post(
+            f"{PREFIX}/runs", json={**body, "goal": "Test", "project_commit": old_head}
+        )
+        assert response.status_code == 409
+        run_id = _submit(client, **body)["run_id"]
+        ids.add(run_id)
+        state = _terminal(client, run_id, timeout=50)["state"]
+        assert state["run"]["status"] == "completed", state["run"]
+        assert (state["run"]["project_name"], state["run"]["project_commit"]) == (name, head)
+        assert state["sandbox"]["cleanup"] == "destroyed"
+        assert (source / _CODE).read_bytes() == (_FIXTURE / _CODE).read_bytes()
+    assert len(ids) == 4
+    assert graph_fake.destroy_count == main_fake.destroy_count == 2
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        "{",
+        "[]",
+        '{"run_id":"OTHER","answer":"private-other-run","files":[]}',
+        '{"run_id":"RUN","answer":{"private":"not-text"},"files":[]}',
+        '{"run_id":"RUN","answer":null,"files":[{"private":"not-path"}]}',
+        '{"run_id":"RUN","files":[]}',
+    ],
+)
+def test_corrupt_private_result_is_unavailable(tmp_path: Path, payload: str) -> None:
+    from atlasos.app import workbench_projection as projection
+
+    run_id = "wb-" + "a" * 24
+    root = tmp_path / run_id
+    root.mkdir()
+    journal = projection.RunJournal(root)
+    journal.append("run", {"run_id": run_id, "status": "completed", "mode": "static_dag"})
+    target = root / "workbench-result.json"
+    target.write_text(payload.replace("RUN", run_id), encoding="utf-8")
+    client = _client(
+        create_app(runs_root=tmp_path, provider="deterministic", sandbox_enabled=False)
+    )
+    response = client.get(f"{PREFIX}/runs/{run_id}/result")
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "STORAGE_UNAVAILABLE"
+    assert "private" not in response.text
+    assert target.read_text(encoding="utf-8") == payload.replace("RUN", run_id)

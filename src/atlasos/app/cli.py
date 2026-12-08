@@ -14,6 +14,7 @@ from rich.console import Console
 from rich.table import Table
 
 from atlasos.app.service import (
+    DEFAULT_SANDBOX_IMAGE,
     ApplicationError,
     ApprovalAuthorityUnavailable,
     AtlasApplicationService,
@@ -544,6 +545,11 @@ def web(
         "--no-sandbox",
         help="run tasks on the host without isolation; recorded as host mode in every run",
     ),
+    projects_root: Path | None = typer.Option(
+        None,
+        "--projects-root",
+        help="Directory for selectable local Git projects and new projects.",
+    ),
     workbench_fixture: list[Path] | None = typer.Option(
         None,
         "--workbench-fixture",
@@ -587,7 +593,11 @@ def web(
 
     try:
         fixtures = tuple(
-            read_workbench_fixture(path, sandbox_enabled=not no_sandbox)
+            read_workbench_fixture(
+                path,
+                sandbox_enabled=not no_sandbox,
+                sandbox_image=os.environ.get("ATLASOS_SANDBOX_IMAGE") or DEFAULT_SANDBOX_IMAGE,
+            )
             for path in workbench_fixture or ()
         )
     except (OSError, ValueError):
@@ -599,6 +609,7 @@ def web(
         provider=provider,
         sandbox_enabled=not no_sandbox,
         workbench_fixtures=fixtures,
+        projects_root=projects_root,
         local_mcp=local_mcp,
     )
     console.print(f"console:   http://{host}:{port}/          (live runs, provider={provider})")

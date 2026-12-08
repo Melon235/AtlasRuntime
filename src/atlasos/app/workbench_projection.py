@@ -233,6 +233,7 @@ class RunJournal:
                     and isinstance(payload, dict)
                     and run.get("mode") == "static_dag"
                     and run.get("task_type") == "no_tools"
+                    and log._state["plan"] is None
                     and payload.get("usage_basis") != "provider_observations"
                 ):
                     # Earlier Workflow journals have no proof that their zeros were reported.

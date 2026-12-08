@@ -126,6 +126,18 @@ class PlanningRun:
             host_tools=_host_tools,
         )
 
+    def freeze_static(
+        self,
+        candidate: RawPlanCandidate,
+        *,
+        model: str,
+        host_tools: Callable[[ValidatedNodeInfo], tuple[str, ...]] | None = None,
+    ) -> FrozenExecutionPlan:
+        """Validate a submitted graph against this run's Host-owned envelope."""
+        self._snapshot.verify()
+        self._check_host()
+        return self._freeze_candidate(candidate, model=model, host_tools=host_tools)
+
     def _freeze_candidate(
         self,
         candidate: RawPlanCandidate,
