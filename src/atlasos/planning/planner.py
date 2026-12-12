@@ -67,6 +67,7 @@ class PlannerConfig(BaseModel):
     max_repairs: int = Field(default=0, ge=0, le=1)
     completion_reserve: int | None = Field(default=None, ge=0)
     use_response_format: bool = True
+    binding_repair_hint: bool = True
 
 
 @dataclass(frozen=True)
@@ -104,8 +105,40 @@ class PlannerResult:
     policy_projection_sha256: str | None = None
 
 
+# ContextBindingSpec's cross-field validator is invisible to JSON Schema consumers.
+_SOURCE_RULES = {
+    "task_output": (
+        "For task_output set producer_node. Leave output_port and evidence_id absent or null."
+    ),
+    "producer_port": (
+        "For producer_port set producer_node and its declared output_port. "
+        "Leave evidence_id absent or null."
+    ),
+    "evidence_ref": (
+        "For evidence_ref set evidence_id. Leave producer_node and output_port absent or null."
+    ),
+}
+
+
+def _binding_repair_hint(parsed: dict[str, Any], error: ValidationError) -> str:
+    """Only identify the first malformed source by index and a Host-owned rule."""
+    rows = parsed.get("context_bindings")
+    if isinstance(rows, list):
+        for issue in error.errors(include_input=False, include_context=False, include_url=False):
+            match issue["loc"]:
+                case ("context_bindings", int(index)) if 0 <= index < len(rows):
+                    row = rows[index]
+                    kind = row.get("source_kind") if isinstance(row, dict) else None
+                    if isinstance(kind, str) and kind in _SOURCE_RULES:
+                        return (
+                            f" Check context_bindings[{index}]. {_SOURCE_RULES[kind]} "
+                            "Keep this source_kind and other valid fields unchanged."
+                        )
+    return ""
+
+
 def _parse_strict_candidate(
-    raw_text: str,
+    raw_text: str, *, binding_repair_hint: bool = False
 ) -> tuple[RawPlanCandidate | None, str | None, str | None]:
     if not raw_text.strip():
         return None, "EMPTY_OUTPUT", "planner returned empty output"
@@ -120,7 +153,10 @@ def _parse_strict_candidate(
     try:
         candidate = RawPlanCandidate.model_validate_json(raw_text, strict=True)
     except ValidationError as error:
-        return None, "SCHEMA_INVALID", f"schema validation failed ({error.error_count()} error(s))"
+        detail = f"schema validation failed ({error.error_count()} error(s))"
+        if binding_repair_hint:
+            detail += _binding_repair_hint(parsed, error)
+        return None, "SCHEMA_INVALID", detail
     return candidate, None, None
 
 
@@ -591,7 +627,12 @@ class Planner:
                 return PlannerResult(
                     False, None, tuple(attempts), attempt_idx, "BUDGET_EXHAUSTED", settlement_error
                 )
-            candidate, error_code, error_detail = _parse_strict_candidate(raw_text)
+            candidate, error_code, error_detail = _parse_strict_candidate(
+                raw_text,
+                binding_repair_hint=(
+                    self._config.binding_repair_hint and attempt_idx < effective_max_repairs
+                ),
+            )
 
             if candidate is not None:
                 attempts.append(
