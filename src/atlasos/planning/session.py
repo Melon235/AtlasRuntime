@@ -38,6 +38,7 @@ class PlanningRun:
         limit_tokens: int,
         catalog: WorkerCatalog | None = None,
         approved_evidence_ids: Iterable[str] | None = None,
+        json_reply_hint: bool = False,
     ) -> None:
         snapshot = explorer.snapshot
         if (
@@ -58,6 +59,7 @@ class PlanningRun:
         self._snapshot = snapshot
         self._evidence = {key: evidence[key] for key in sorted(approved)}
         self._catalog = catalog or WorkerCatalog()
+        self._json_reply_hint = json_reply_hint
         self._catalog_digest = catalog_identity(self._catalog)
         self._budget = RunBudgetState(limit_tokens=limit_tokens)
         self._proposal: PlannerResult | None = None
@@ -168,6 +170,7 @@ class PlanningRun:
             evidence=self._evidence,
             repair_count=repair_count,
             _host_tools=host_tools,
+            json_reply_hint=self._json_reply_hint,
             model=model,
             placement_policy=placement_policy,
             providers=providers,

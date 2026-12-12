@@ -179,6 +179,15 @@ class ContextBindingSpec(BaseModel):
         return self
 
 
+def json_task_producers(bindings: tuple[ContextBindingSpec, ...]) -> frozenset[str]:
+    """Producers whose whole reply is consumed as JSON, independent of named ports."""
+    return frozenset(
+        b.producer_node
+        for b in bindings
+        if b.source_kind == "task_output" and b.expected_type == "json" and b.producer_node
+    )
+
+
 class RawPlanCandidate(BaseModel):
     """Untrusted Plan IR v1 proposal returned by the LLM Planner."""
 

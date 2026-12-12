@@ -15,6 +15,13 @@ Static / Planned Coding 默认启用 `sandbox.graph_read_offset_recovery`。同�
 
 首次读取越界、已有未解决的同文件读取错误、重复越界、权限拒绝及后端故障均不触发恢复。设为 `false` 可恢复原有行为。Main 和无工具图不受影响。
 
+Static / Planned Coding 默认启用 `context.graph_json_reply_hint`。编译器在冻结计划时，为下列节点说明最终回复会被整体解析，必须直接返回 JSON，不要附加 Markdown 代码围栏或解释文字。
+
+- 输出协议为 `json` 或 `ports_envelope` 的节点。多端口仍按原协议使用顶层 `ports` 对象。
+- 下游通过 `task_output` 以 `expected_type=json` 读取整条回复的节点，包括未声明命名端口的节点。
+
+该提示只约束节点的最终回复。文件格式、上下文授权、依赖关系和严格 JSON 解析规则保持不变。带代码围栏或重复键的 JSON 仍会使相应的交接失败。将该选项设为 `false` 可复现原提示。Main 和无工具图默认不启用该提示。
+
 `atlas web --projects-root <目录>` 启用编码运行的项目选择和新建。该目录的直接子目录可以是已有的、具有干净提交的独立 Git 工作树。新建项目包含已提交的 `main.py`。四种编码模式共用项目目录，固定提交及准入文件，每次运行各自创建沙箱并把导出保存在运行目录中。要让后续运行使用某次产物，先将选定的修改提交到项目。确定性配置仅提供 Main 项目模式。
 
 `atlas web --local-mcp` 启用可信本地工具 profile，不接受来自页面的任意 Server 命令。

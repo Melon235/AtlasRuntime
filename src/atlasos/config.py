@@ -95,6 +95,8 @@ class ContextConfig(BaseModel):
     #: before the task-specific body. Ablation switch, default off.
     prompt_layout: PromptLayoutPolicy = "legacy"
     protocol: ContextProtocol = "legacy"
+    # Coding graphs only. This affects the producer's prompt, never JSON validation.
+    graph_json_reply_hint: bool = True
     # Deprecated Stage 1/2 fields retained only so historical configs still parse.
     contextpilot_enabled: bool = False
     contextpilot: ContextPilotOptions = ContextPilotOptions()

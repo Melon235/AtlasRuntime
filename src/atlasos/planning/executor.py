@@ -86,6 +86,7 @@ from atlasos.planning.ir import (
     FrozenPlanNode,
     OutputPortSpec,
     PlanError,
+    json_task_producers,
 )
 from atlasos.planning.session import PlanningRun
 from atlasos.planning.strict_json import StrictJSONError, strict_json_loads
@@ -528,11 +529,7 @@ class PlannedExecutionEngine(AtlasContextEngine):
         self._published_task_outputs: dict[str, ScopedContextRef] = {}
         self._invalid_task_outputs: set[str] = set()
         self._invalid_ports: set[tuple[str, str]] = set()
-        self._json_task_producers = {
-            binding.producer_node
-            for binding in frozen_plan.context_bindings
-            if binding.source_kind == "task_output" and binding.expected_type == "json"
-        }
+        self._json_task_producers = json_task_producers(frozen_plan.context_bindings)
         self._invalid_task_json: set[str] = set()
         self._prepared_prompts: dict[str, str] = {}
         self._context_evidence: dict[str, dict[str, Any]] = {}

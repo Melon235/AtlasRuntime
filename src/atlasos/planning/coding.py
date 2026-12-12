@@ -186,6 +186,7 @@ class GraphCodingRun:
             limit_tokens=limit_tokens,
             catalog=self._catalog,
             approved_evidence_ids=approved_evidence_ids,
+            json_reply_hint=self._config.context.graph_json_reply_hint,
         )
         self._mode: Mode | None = None
 

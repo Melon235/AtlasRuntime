@@ -86,6 +86,7 @@ SELECTORS = (
     "tests/unit/test_app_cli.py",
     "tests/integration/test_tool_governance_workbench.py",
     "tests/integration/test_graph_read_recovery.py",
+    "tests/integration/test_graph_json_reply.py",
     "tests/integration/test_observability.py",
     "tests/integration/test_workbench_v1.py",
     "tests/unit/test_workbench_projection.py",
