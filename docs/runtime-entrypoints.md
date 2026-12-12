@@ -11,6 +11,10 @@
 | Workbench 自定义 Static DAG（无工具） | 静态 DAG 设计器 → PlanningRun.freeze_static → PlannedExecutionAdapter | 用户指定节点、依赖、输出传递与最终节点；不调用 Planner |
 | Workbench Static / Planned Coding | Host `--workbench-fixture` 声明 → admission / compiler → graph executor | 固定 Git fixture、路径权限、单 Writer、封存与验证；没有 `--mode planned_dag` CLI 参数 |
 
+Static / Planned Coding 默认启用 `sandbox.graph_read_offset_recovery`。同一节点已成功读取某个授权文件后，若再次读取该文件时起始行超过末行，工具可用本次已获授权的内容返回一次首页，注明越界位置和实际行号。首页最多返回 64 行，遵守更小的正数 `limit`。含行号和说明的结果超过 4096 字节时，保留原越界错误。该操作不会再请求沙箱，主机在对应 action 上记录 `recovery=READ_OFFSET_RANGE`。
+
+首次读取越界、已有未解决的同文件读取错误、重复越界、权限拒绝及后端故障均不触发恢复。设为 `false` 可恢复原有行为。Main 和无工具图不受影响。
+
 `atlas web --projects-root <目录>` 启用编码运行的项目选择和新建。该目录的直接子目录可以是已有的、具有干净提交的独立 Git 工作树。新建项目包含已提交的 `main.py`。四种编码模式共用项目目录，固定提交及准入文件，每次运行各自创建沙箱并把导出保存在运行目录中。要让后续运行使用某次产物，先将选定的修改提交到项目。确定性配置仅提供 Main 项目模式。
 
 `atlas web --local-mcp` 启用可信本地工具 profile，不接受来自页面的任意 Server 命令。

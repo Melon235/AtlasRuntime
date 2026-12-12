@@ -35,7 +35,7 @@ from atlasos.ownership.policy import WorkspaceOwnershipPolicy
 from atlasos.planning.coding_artifacts import WorkspaceSeal, digest
 from atlasos.planning.ir import FrozenExecutionPlan, FrozenPlanNode, PlanError
 from atlasos.sandbox.models import ProjectSandboxBinding
-from atlasos.sandbox.tools import MAX_GOVERNED_FILE_BYTES
+from atlasos.sandbox.tools import MAX_GOVERNED_FILE_BYTES, RecoveredFileRead
 from atlasos.tool_outcomes import KnownToolError
 from atlasos.tools.conversation import CURRENT_TASK_ID, AtlasToolAgent
 from atlasos.tools.registry import ProviderSafeToolRegistry
@@ -142,7 +142,16 @@ class GraphTools:
         )
         self.ledger = SQLiteActionLedgerStore(run_dir / "ledger.db")
         self.idempotency = SQLiteToolIdempotencyStore(run_dir / "idempotency.db")
-        sandbox.sandbox_tools.configure_governed_files(self.check_file)
+        # Absent until the first successful read, then available once per grant.
+        self._read_restart_available: dict[tuple[str, str], bool] = {}
+        sandbox.sandbox_tools.configure_governed_files(
+            self.check_file,
+            claim_read_recovery=(
+                self._claim_read_recovery
+                if sandbox.config.sandbox.graph_read_offset_recovery
+                else None
+            ),
+        )
         self.runtime = AtlasToolRuntime(
             plan.run_id,
             sandbox_tools=sandbox.sandbox_tools,
@@ -180,6 +189,19 @@ class GraphTools:
 
     def requests_open(self) -> bool:
         return not self.closed and not self.uncertain
+
+    def _claim_read_recovery(self, path: str) -> bool:
+        """Allow one restart per node and exact grant, never clear a pending failure."""
+        node = CURRENT_TASK_ID.get()
+        if not node or node not in self.active or not self.requests_open():
+            return False
+        key = (node, path)
+        if not self._read_restart_available.get(key):
+            return False
+        if ("file_read", path) in self.failed_operations.get(node, ()):
+            return False
+        self._read_restart_available[key] = False
+        return True
 
     def start_node(self, node: FrozenPlanNode) -> None:
         if not self.requests_open():
@@ -428,6 +450,8 @@ class GraphTools:
                 tool_name, arguments, context, idempotency_key=idempotency_key
             )
             errors = self.failed_operations.setdefault(node_id, set())
+            if isinstance(result, RecoveredFileRead):
+                audit["recovery"] = "READ_OFFSET_RANGE"
             if result.is_error:
                 errors.add((tool_name, path))
                 if tool_name != "file_read" and result.retry_safe is not True:
@@ -457,6 +481,7 @@ class GraphTools:
                     # the Worker switches between the two licensed mutation tools.
                     errors.difference_update((name, path) for name in _MUTATION_TOOLS)
                 else:
+                    self._read_restart_available.setdefault((node_id, path), True)
                     errors.discard((tool_name, path))
             self.outcomes.append(
                 {

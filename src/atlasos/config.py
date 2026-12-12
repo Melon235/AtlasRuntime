@@ -254,6 +254,8 @@ class SandboxConfig(BaseModel):
     cpu: str = "1"
     memory: str = "1Gi"
     use_server_proxy: bool = True
+    # Graph coding only. Disable to keep strict past-EOF errors for all reads.
+    graph_read_offset_recovery: bool = True
     # Operator-only debug switch. Normal completion and failure both destroy the remote sandbox.
     retain_on_failure: bool = False
 

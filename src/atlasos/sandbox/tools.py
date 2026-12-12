@@ -95,6 +95,27 @@ print("\n".join(paths[:limit]) if paths else "(no files)")
 
 
 MAX_GOVERNED_FILE_BYTES = 1024 * 1024
+_RECOVERY_MAX_LINES = 64
+_RECOVERY_MAX_BYTES = 4096
+
+
+class RecoveredFileRead(ToolResult):
+    """Trusted indication that a graph read returned the first page after EOF."""
+
+
+def _first_page(lines: list[str], offset: int, limit: int | None) -> RecoveredFileRead | None:
+    """Bound the numbered response, including metadata. Never split a line."""
+    if limit is not None and limit <= 0:
+        return None
+    end = min(len(lines), limit or _RECOVERY_MAX_LINES, _RECOVERY_MAX_LINES)
+    page = "\n".join(f"{i}\t{line}" for i, line in enumerate(lines[:end], 1))
+    data = (
+        f"Requested offset {offset} is past EOF. Restarted at line 1, "
+        f"showing lines 1–{end} of {len(lines)}.\n{page}"
+    )
+    if len(data.encode(DEFAULT_ENCODING)) > _RECOVERY_MAX_BYTES:
+        return None
+    return RecoveredFileRead(data=data, is_error=False)
 
 
 class SandboxWorkspaceTools:
@@ -115,6 +136,7 @@ class SandboxWorkspaceTools:
         self.provider = provider
         self.tool_error_mode = tool_error_mode
         self._file_guard: Callable[[ProjectSandboxBinding, str], Awaitable[bool]] | None = None
+        self._claim_read_recovery: Callable[[str], bool] | None = None
         self.lock = asyncio.Lock()
         self.operation_count = 0
         self.command_count = 0
@@ -126,9 +148,13 @@ class SandboxWorkspaceTools:
         self.used_handle_ids: set[str] = set()
 
     def configure_governed_files(
-        self, guard: Callable[[ProjectSandboxBinding, str], Awaitable[bool]]
+        self,
+        guard: Callable[[ProjectSandboxBinding, str], Awaitable[bool]],
+        *,
+        claim_read_recovery: Callable[[str], bool] | None = None,
     ) -> None:
         self._file_guard = guard
+        self._claim_read_recovery = claim_read_recovery
 
     async def _check_file(self, binding: ProjectSandboxBinding, logical: str) -> None:
         if self._file_guard is not None and not await self._file_guard(binding, logical):
@@ -244,6 +270,11 @@ class SandboxWorkspaceTools:
         total = len(lines)
         start = max(0, (validated.offset or 1) - 1)
         if start >= total > 0:
+            # Use only the bytes just read under the file guard. No second dispatch.
+            if self._claim_read_recovery is not None:
+                page = _first_page(lines, validated.offset, validated.limit)
+                if page is not None and self._claim_read_recovery(validated.path):
+                    return page
             return self._observed_no_mutation(
                 f'File "{validated.path}" contains {total} line{"s" if total != 1 else ""} '
                 f"but offset {validated.offset} exceeds the range."
