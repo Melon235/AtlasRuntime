@@ -391,6 +391,7 @@ class GraphCodingRun:
                 self._catalog,
                 seal=seal,
                 worker_timeout=self._worker_timeout,
+                json_fence_repair=self._config.context.graph_json_fence_repair,
             )
             (self._run_dir / "frozen-plan.json").write_text(plan.canonical_json, encoding="utf-8")
             execution = await PlannedExecutionAdapter()._run_admitted(

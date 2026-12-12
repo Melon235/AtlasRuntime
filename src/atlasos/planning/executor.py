@@ -88,6 +88,7 @@ from atlasos.planning.ir import (
     PlanError,
     json_task_producers,
 )
+from atlasos.planning.json_handoff import JSONHandoff
 from atlasos.planning.session import PlanningRun
 from atlasos.planning.strict_json import StrictJSONError, strict_json_loads
 from atlasos.tools.conversation import CURRENT_TASK_ID, reset_current_task_id, set_current_task_id
@@ -209,6 +210,7 @@ class _PlannedObservedAdapter:
         expected_tools: tuple[LLMToolDef, ...] = (),
         capture_request_identity: bool = False,
         request_allowed: Callable[[], bool] | None = None,
+        json_handoff: JSONHandoff | None = None,
     ) -> None:
         self._adapter = adapter
         self._node = node
@@ -218,6 +220,7 @@ class _PlannedObservedAdapter:
         self._expected_tools = expected_tools
         self._capture_request_identity = capture_request_identity
         self._request_allowed = request_allowed
+        self._json_handoff = json_handoff
         self._sink = sink
         self._error_sink = error_sink
         self._budget = budget_state
@@ -335,7 +338,9 @@ class _PlannedObservedAdapter:
                 else:
                     await self._budget.write_off(reservation, reason=code)
                     request.settlement = "written_off"
-            if isinstance(error, (_UnsentRequestMismatch, _InvalidWorkerUsage)):
+            if isinstance(error, (_UnsentRequestMismatch, _InvalidWorkerUsage)) or (
+                self._json_handoff and self._json_handoff.attempted and isinstance(error, Exception)
+            ):
                 # A Host rejection or invalid terminal response can't be repaired by resending.
                 raise ProviderUnavailableError(self.name, message) from error
             raise
@@ -772,6 +777,9 @@ class PlannedExecutionEngine(AtlasContextEngine):
             graph_error = await self._graph_tools.finish_node(node)
             if graph_error and adapter_error is None:
                 adapter_error = (graph_error, graph_error.replace("_", " ").lower())
+            handoff = self._graph_tools.json_handoffs.get(node.node_id)
+            if handoff and adapter_error is None and not handoff.accepts(agent_result.output):
+                adapter_error = ("CONTEXT_INVALID", "JSON correction was not an exact restatement")
         published_port_names: list[str] = []
         reason_code: str | None = None
 
@@ -1078,6 +1086,7 @@ class PlannedExecutionAdapter:
                 expected_tools=graph_tools.definitions_for(frozen_node) if graph_tools else (),
                 capture_request_identity=graph_tools is not None,
                 request_allowed=graph_tools.requests_open if graph_tools else None,
+                json_handoff=graph_tools.json_handoffs.get(node_id) if graph_tools else None,
             )
 
         token = _ACTIVE_PLANNED_DISPATCH.set(_dispatch)
@@ -1122,6 +1131,15 @@ class PlannedExecutionAdapter:
                                 for item in graph_tools.definitions_for(node)
                             ],
                             "context": engine._context_evidence.get(node.node_id),
+                            "json_handoff": (
+                                {
+                                    "issue": check.issue,
+                                    "attempted": check.attempted,
+                                    "status": check.status,
+                                }
+                                if (check := graph_tools.json_handoffs.get(node.node_id))
+                                else None
+                            ),
                             "first_adapter_request": engine.first_adapter_requests().get(
                                 node.node_id
                             ),
@@ -1165,15 +1183,19 @@ class PlannedExecutionAdapter:
 
         dependency_admission = {
             node_id: {
+                # A bad correction fails after this worker consumed its authorized context.
                 "admitted": rec.status in ("completed", "failed")
-                and rec.reason_code
-                not in (
-                    "BLOCKED_DEPENDENCY",
-                    "MISSING_REQUIRED_CONTEXT",
-                    "CONTEXT_DENIED",
-                    "CONTEXT_SCOPE_MISMATCH",
-                    "CONTEXT_CORRUPT",
-                    "CONTEXT_INVALID",
+                and (
+                    rec.first_adapter_request is not None
+                    or rec.reason_code
+                    not in (
+                        "BLOCKED_DEPENDENCY",
+                        "MISSING_REQUIRED_CONTEXT",
+                        "CONTEXT_DENIED",
+                        "CONTEXT_SCOPE_MISMATCH",
+                        "CONTEXT_CORRUPT",
+                        "CONTEXT_INVALID",
+                    )
                 ),
                 "status": rec.status,
                 "reason_code": rec.reason_code,

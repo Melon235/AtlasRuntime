@@ -34,6 +34,7 @@ from atlasos.ownership.models import OWNERSHIP_MODE_ENFORCE, PROVENANCE_HOST, Ow
 from atlasos.ownership.policy import WorkspaceOwnershipPolicy
 from atlasos.planning.coding_artifacts import WorkspaceSeal, digest
 from atlasos.planning.ir import FrozenExecutionPlan, FrozenPlanNode, PlanError
+from atlasos.planning.json_handoff import JSONHandoff, required_json_producers
 from atlasos.sandbox.models import ProjectSandboxBinding
 from atlasos.sandbox.tools import MAX_GOVERNED_FILE_BYTES, RecoveredFileRead
 from atlasos.tool_outcomes import KnownToolError
@@ -108,6 +109,7 @@ class GraphTools:
             [FrozenPlanNode, dict[str, tuple[str, ...]]], Awaitable[WorkspaceSeal | None]
         ],
         worker_timeout: float,
+        json_fence_repair: bool = False,
     ) -> None:
         self.plan = plan
         self.sandbox = sandbox
@@ -186,6 +188,17 @@ class GraphTools:
         )
         self.outcomes: list[dict[str, Any]] = []
         self.failed_operations: dict[str, set[tuple[str, str]]] = {}
+        self.json_handoffs = {
+            key: JSONHandoff(
+                lambda node_id=key: (
+                    json_fence_repair
+                    and self.requests_open()
+                    and node_id in self.active
+                    and not self.failed_operations.get(node_id)
+                )
+            )
+            for key in required_json_producers(plan)
+        }
 
     def requests_open(self) -> bool:
         return not self.closed and not self.uncertain
@@ -270,11 +283,13 @@ class GraphTools:
                 "tool_security": ToolSecurityPolicy(workspace_root=self.sandbox.workspace_root),
             }
         )
+        handoff = self.json_handoffs.get(node.node_id)
         return AtlasToolAgent(
             typed,
             self._registries[node.node_id],
             cast(ToolExecutor, self),
-            hooks=[self.runtime.conversation_hook()],
+            hooks=[self.runtime.conversation_hook(), *([handoff] if handoff else [])],
+            output_validators=[handoff] if handoff else None,
             conversation_store=self.runtime.conversation_store,
             tool_runtime=self.runtime,
             on_unavailable_tool=self.record_unavailable_tool,
