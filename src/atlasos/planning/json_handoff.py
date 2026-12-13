@@ -118,10 +118,10 @@ class JSONHandoff:
                 raise PlanError("JSON correction must be text only", reason_code="CONTEXT_INVALID")
         return response
 
-    def accepts(self, output: str) -> bool:
-        """Compare the actual terminal value before publishing any context refs."""
-        if not self.attempted:
-            return True
+    def accepts_correction(self, output: str) -> bool:
+        """Check only restatement identity. The producer gate checks every delivery."""
+        if not self.attempted or not self._terminal:
+            return False
         if self.status == "attempted":
             actual = _payload_digest(output)
             if actual is None:

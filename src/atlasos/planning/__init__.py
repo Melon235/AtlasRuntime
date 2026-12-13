@@ -33,6 +33,7 @@ from atlasos.planning.ir import (
     PLANNED_CONTEXT_LAYOUT_VERSION,
     PLANNED_CONTEXT_POLICY_ID,
     ContextBindingSpec,
+    ContextContract,
     EvidenceRef,
     ExecutionEdgeSpec,
     FrozenExecutionPlan,
@@ -66,6 +67,7 @@ from atlasos.planning.validator import PlanValidator, validate_plan
 
 __all__ = [
     "ContextBindingSpec",
+    "ContextContract",
     "EvidenceRef",
     "ExecutionEdgeSpec",
     "ExplorerCounters",

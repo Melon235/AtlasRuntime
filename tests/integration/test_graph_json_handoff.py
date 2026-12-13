@@ -3,13 +3,16 @@
 from pathlib import Path
 
 import pytest
+from anycode.providers._openai_compat import map_stop_reason
 from anycode.types import TextBlock, ToolUseBlock
 
 from atlasos.app.goal_sandbox import GoalSandboxOptions
 from atlasos.budget import RunBudgetState
 from atlasos.config import AtlasConfig, ContextConfig
+from atlasos.context.store import RunScopedContextStore
 from atlasos.planning import (
     ContextBindingSpec,
+    ContextContract,
     ExplorerPrincipal,
     GraphCodingRun,
     HostPolicySnapshot,
@@ -38,6 +41,8 @@ async def _run(
     envelope: bool = False,
     required: bool = True,
     raw_consumer: bool = False,
+    contract: ContextContract | None = None,
+    bind_private: bool = False,
     last_settlement: str = "reported",
 ):
     repo = tmp_path / "repo"
@@ -95,6 +100,17 @@ async def _run(
         if raw_consumer
         else ()
     )
+    if bind_private:
+        extra += (
+            ContextBindingSpec(
+                source_kind="producer_port",
+                producer_node=producer,
+                output_port="private",
+                consumer_node=consumer,
+                expected_type="text",
+                input_slot="more",
+            ),
+        )
     plan = graph.prepare_static(
         RawPlanCandidate(
             nodes=tuple(nodes),
@@ -108,6 +124,7 @@ async def _run(
                     consumer_node=consumer,
                     input_slot="item",
                     required=required,
+                    contract=contract,
                 ),
                 *extra,
             ),
@@ -247,3 +264,151 @@ async def test_correction_must_fit_the_shared_budget(
     assert len(workers["read"].observed) == 2 and not workers["write"].observed
     assert result.execution.budget["admission_rejections"] == 1
     assert result.execution.budget["reserved_tokens"] == 0
+
+
+def _finish(monkeypatch: pytest.MonkeyPatch, text: str, reason: str) -> None:
+    chat = ScriptedWorker.chat
+
+    async def respond(self, messages, options):
+        response = await chat(self, messages, options)
+        if response.content == [TextBlock(text=text)]:
+            return response.model_copy(update={"stop_reason": map_stop_reason(reason)})
+        return response
+
+    monkeypatch.setattr(ScriptedWorker, "chat", respond)
+
+
+@pytest.mark.parametrize("writer", [False, True])
+@pytest.mark.parametrize("named", [False, True])
+@pytest.mark.parametrize("valid", [False, True])
+@pytest.mark.parametrize("finish", ["stop", "length"])
+async def test_only_complete_valid_replies_reach_consumers(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    writer: bool,
+    named: bool,
+    valid: bool,
+    finish: str,
+) -> None:
+    reply = _BODY if valid else _BODY[:-1]
+    _finish(monkeypatch, reply, finish)
+    result, workers, trace = await _run(tmp_path, reply, _BODY, writer=writer, named=named)
+    producer, consumer = ("write", "final") if writer else ("read", "write")
+    execution = result.execution
+    record = result.sandbox["execution"][producer]
+    ok = valid and finish == "stop"
+    assert (execution.status == "succeeded") is ok
+    assert bool(workers[consumer].observed) is ok
+    assert execution.dependency_admission[producer]["admitted"]
+    assert execution.dependency_admission[consumer]["admitted"] is ok
+    assert len(workers[producer].observed) == 2 and not trace["attempted"]
+    assert record["requests"][0]["stop_reason"] == "tool_use"
+    assert record["requests"][-1]["stop_reason"] == map_stop_reason(finish)
+    assert record["requests"][-1]["max_tokens"] == workers[producer].observed[-1][1].max_tokens
+    assert execution.budget["reserved_tokens"] == 0
+    actions = [a["tool"] for a in result.sandbox["actions"]]
+    assert actions.count("file_write") == int(writer or ok)
+    if ok:
+        assert record["delivery_issue"] is None
+        block = workers[consumer].observed[0][0][0].content[0]
+        assert isinstance(block, TextBlock) and reply in block.text
+    else:
+        issue = "output_truncated" if finish == "length" else "invalid_json"
+        assert execution.failure_code == "CONTEXT_INVALID"
+        assert execution.nodes[consumer].reason_code == "BLOCKED_DEPENDENCY"
+        assert execution.nodes[producer].published_ports == ()
+        assert record["delivery_issue"] == execution.nodes[producer].delivery_issue == issue
+        assert execution.failure_message and reply not in execution.failure_message
+
+
+@pytest.mark.parametrize("required,raw_consumer", [(True, True), (False, False), (True, False)])
+async def test_stopped_output_is_rejected_independently_of_repair(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    required: bool,
+    raw_consumer: bool,
+) -> None:
+    _finish(monkeypatch, _BODY, "length")
+    result, workers, trace = await _run(
+        tmp_path,
+        _BODY,
+        _BODY,
+        named=True,
+        enabled=False,
+        required=required,
+        raw_consumer=raw_consumer,
+    )
+    assert result.execution.nodes["read"].delivery_issue == "output_truncated"
+    assert not trace or not trace["attempted"]
+    assert not workers["write"].observed and not workers["final"].observed
+
+
+@pytest.mark.parametrize(
+    "private,issue", [("", "missing_port"), (',"private":8', "invalid_port_type")]
+)
+async def test_no_partial_publication_on_invalid_sibling(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    private: str,
+    issue: str,
+) -> None:
+    published = []
+    append = RunScopedContextStore.append_exact
+
+    def watch(self, block, *, producer_id):
+        if block.block_id.startswith(("task-output:", "port-output:")):
+            published.append(block.block_id)
+        return append(self, block, producer_id=producer_id)
+
+    monkeypatch.setattr(RunScopedContextStore, "append_exact", watch)
+    reply = '{"ports":{"report":{"result":42}' + private + "}}"
+    result, workers, _ = await _run(
+        tmp_path,
+        reply,
+        _BODY,
+        named=True,
+        envelope=True,
+        raw_consumer=True,
+        bind_private=True,
+    )
+    assert result.execution.nodes["read"].delivery_issue == issue
+    assert not published and not workers["write"].observed and not workers["final"].observed
+
+
+@pytest.mark.parametrize("required", [False, True])
+async def test_absent_port_is_distinct_from_malformed_data(tmp_path: Path, required: bool) -> None:
+    result, workers, _ = await _run(
+        tmp_path,
+        '{"ports":{"private":"hidden"}}',
+        _BODY,
+        named=True,
+        envelope=True,
+        required=required,
+        contract=ContextContract(required_fields=("result",)),
+    )
+    assert result.execution.failure_code == ("MISSING_REQUIRED_CONTEXT" if required else None)
+    assert result.execution.nodes["read"].published_ports == ()
+    assert bool(workers["write"].observed) is not required
+    if not required:
+        assert "hidden" not in str(workers["write"].observed[0][0])
+
+
+@pytest.mark.parametrize("field,issue", [("result", None), ("other", "missing_field")])
+async def test_check_bound_port_after_exact_correction(
+    tmp_path: Path, field: str, issue: str | None
+) -> None:
+    payload = '{"ports":{"report":{"result":42},"private":"hidden data"}}'
+    result, workers, trace = await _run(
+        tmp_path,
+        f"```json\n{payload}\n```",
+        payload,
+        named=True,
+        envelope=True,
+        contract=ContextContract(required_fields=(field,), max_bytes=len('{"result": 42}')),
+    )
+    assert trace["status"] == "corrected"
+    assert result.execution.nodes["read"].delivery_issue == issue
+    assert bool(workers["write"].observed) is (issue is None)
+    assert len(workers["read"].observed) == 3
+    prompt = workers["read"].observed[0][1].system_prompt
+    assert prompt and f"required top-level keys [{field}]" in prompt

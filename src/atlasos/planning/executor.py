@@ -20,7 +20,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
@@ -48,6 +48,7 @@ from anycode.types import (
     Task,
     TextBlock,
     TokenUsage,
+    ToolUseBlock,
 )
 from pydantic import BaseModel
 
@@ -64,7 +65,6 @@ from atlasos.context.models import (
     ContextCorrupt,
     ContextDenied,
     ContextError,
-    ContextInvalid,
     ContextKind,
     ContextMissing,
     ContextScope,
@@ -78,23 +78,19 @@ from atlasos.integrations.anycode_engine import AtlasContextEngine
 from atlasos.metrics.fingerprint import full_prompt_hash
 from atlasos.planning.coding_tools import GraphTools
 from atlasos.planning.compiler import PLANNED_ADAPTER_PROVIDER
+from atlasos.planning.delivery import DeliveryError, PreparedDelivery, prepare_delivery
 from atlasos.planning.ir import (
-    OUTPUT_PORTS_ENVELOPE_KEY,
     PLANNED_CONTEXT_POLICY_ID,
     ContextBindingSpec,
     FrozenExecutionPlan,
     FrozenPlanNode,
-    OutputPortSpec,
     PlanError,
-    json_task_producers,
 )
 from atlasos.planning.json_handoff import JSONHandoff
 from atlasos.planning.session import PlanningRun
-from atlasos.planning.strict_json import StrictJSONError, strict_json_loads
 from atlasos.tools.conversation import CURRENT_TASK_ID, reset_current_task_id, set_current_task_id
 
 _EMPTY_USAGE = TokenUsage(input_tokens=0, output_tokens=0)
-_JSON_WHITESPACE = " \t\r\n"
 
 AdapterFactory = Callable[[str], LLMAdapter]
 _ACTIVE_PLANNED_DISPATCH: ContextVar[Callable[[str], LLMAdapter] | None] = ContextVar(
@@ -130,6 +126,7 @@ class NodeExecutionRecord:
     first_adapter_request: dict[str, Any] | None
     output: str | None
     token_usage: TokenUsage
+    delivery_issue: str | None = None
 
 
 @dataclass(frozen=True)
@@ -165,6 +162,9 @@ class _WorkerRequestEvidence:
     """Record the disposition applied to one request in the shared budget."""
 
     transport: Literal["stream", "chat"]
+    max_tokens: int
+    stop_reason: str | None = None
+    terminal_digest: str | None = None
     reservation: BudgetReservation | None = None
     settlement: Literal["pending", "reported", "written_off", "released", "rejected"] = "pending"
     usage: TokenUsage | None = None
@@ -176,6 +176,8 @@ class _WorkerRequestEvidence:
     def as_dict(self) -> dict[str, Any]:
         return {
             "transport": self.transport,
+            "max_tokens": self.max_tokens,
+            "stop_reason": self.stop_reason,
             **(
                 {"request_sha256": self.request_sha256, "tool_names": list(self.tool_names)}
                 if self.request_sha256 is not None
@@ -298,7 +300,7 @@ class _PlannedObservedAdapter:
         messages: list[LLMMessage],
         options: LLMChatOptions,
     ) -> AsyncIterator[_WorkerRequestEvidence]:
-        request = _WorkerRequestEvidence(transport)
+        request = _WorkerRequestEvidence(transport, self._max_tokens)
         self._requests.append(request)
         try:
             reservation = await self._budget.admit(
@@ -348,6 +350,17 @@ class _PlannedObservedAdapter:
     async def _settle_response(
         self, request: _WorkerRequestEvidence, response: LLMResponse
     ) -> None:
+        reason = response.stop_reason
+        request.stop_reason = (
+            reason
+            if reason in ("end_turn", "tool_use", "max_tokens", "content_filter")
+            else "unknown"
+        )
+        if reason == "end_turn" and not any(isinstance(b, ToolUseBlock) for b in response.content):
+            text = "".join(b.text for b in response.content if isinstance(b, TextBlock))
+            # Reject malformed text at delivery, without losing reported usage.
+            with suppress(UnicodeEncodeError):
+                request.terminal_digest = context_content_digest(text)
         usage = getattr(response, "usage", None)
         if not isinstance(usage, TokenUsage):
             raise _InvalidWorkerUsage()
@@ -413,67 +426,6 @@ def _settled_worker_usage(requests: list[_WorkerRequestEvidence]) -> TokenUsage:
     )
 
 
-def _valid_text(text: str) -> bool:
-    try:
-        text.encode("utf-8")
-    except UnicodeError:
-        return False
-    return bool(text.strip())
-
-
-def _strict_json_value(text: str) -> bool:
-    try:
-        strict_json_loads(text)
-    except StrictJSONError:
-        return False
-    return True
-
-
-def _extract_port_values(node: FrozenPlanNode, raw_output: str) -> tuple[dict[str, str], set[str]]:
-    """Return published values and explicitly malformed ports as distinct states."""
-    protocol = node.output_protocol
-    if protocol is None or not raw_output.strip(_JSON_WHITESPACE):
-        return {}, set()
-
-    ports = node.output_ports
-    invalid = {port.port_name for port in ports}
-    if protocol == "raw":
-        if _valid_text(raw_output):
-            return {ports[0].port_name: raw_output}, set()
-        return {}, invalid
-
-    try:
-        parsed = strict_json_loads(raw_output)
-    except StrictJSONError:
-        return {}, invalid
-
-    if protocol == "json":
-        return {ports[0].port_name: raw_output}, set()
-
-    envelope = parsed.get(OUTPUT_PORTS_ENVELOPE_KEY) if isinstance(parsed, dict) else None
-    if not isinstance(envelope, dict):
-        return {}, invalid
-    return _extract_named_ports(ports, envelope)
-
-
-def _extract_named_ports(
-    ports: tuple[OutputPortSpec, ...], envelope: dict[str, Any]
-) -> tuple[dict[str, str], set[str]]:
-    published: dict[str, str] = {}
-    invalid: set[str] = set()
-    for port in ports:
-        if port.port_name not in envelope:
-            continue
-        value = envelope[port.port_name]
-        if port.value_type == "json":
-            published[port.port_name] = json.dumps(value, allow_nan=False, sort_keys=True)
-        elif isinstance(value, str) and _valid_text(value):
-            published[port.port_name] = value
-        else:
-            invalid.add(port.port_name)
-    return published, invalid
-
-
 def _context_error_code(error: ContextError) -> str:
     if isinstance(error, ContextDenied):
         return "CONTEXT_DENIED"
@@ -526,16 +478,16 @@ class PlannedExecutionEngine(AtlasContextEngine):
         bindings_by_consumer: dict[str, list[ContextBindingSpec]] = {
             node.node_id: [] for node in frozen_plan.nodes
         }
+        bindings_by_producer: dict[str, list[ContextBindingSpec]] = {}
         for binding in frozen_plan.context_bindings:
             bindings_by_consumer[binding.consumer_node].append(binding)
+            if binding.producer_node is not None:
+                bindings_by_producer.setdefault(binding.producer_node, []).append(binding)
+        self._bindings_by_producer = {k: tuple(v) for k, v in bindings_by_producer.items()}
         self._bindings_by_consumer = {k: tuple(v) for k, v in bindings_by_consumer.items()}
 
         self._published_ports: dict[tuple[str, str], ScopedContextRef] = {}
         self._published_task_outputs: dict[str, ScopedContextRef] = {}
-        self._invalid_task_outputs: set[str] = set()
-        self._invalid_ports: set[tuple[str, str]] = set()
-        self._json_task_producers = json_task_producers(frozen_plan.context_bindings)
-        self._invalid_task_json: set[str] = set()
         self._prepared_prompts: dict[str, str] = {}
         self._context_evidence: dict[str, dict[str, Any]] = {}
         self._first_adapter_requests: dict[str, dict[str, Any]] = {}
@@ -628,13 +580,8 @@ class PlannedExecutionEngine(AtlasContextEngine):
             for pred_id in self._predecessors[node.node_id]
             if live_by_id.get(pred_id) is None
             or live_by_id[pred_id].status != "completed"
-            or (
-                self._graph_tools is not None
-                and (
-                    pred_id not in self._node_records
-                    or self._node_records[pred_id].status != "completed"
-                )
-            )
+            or pred_id not in self._node_records
+            or self._node_records[pred_id].status != "completed"
         ]
         if blocked_preds:
             message = f"BLOCKED_DEPENDENCY: blocked by predecessors {sorted(blocked_preds)}"
@@ -778,61 +725,42 @@ class PlannedExecutionEngine(AtlasContextEngine):
             if graph_error and adapter_error is None:
                 adapter_error = (graph_error, graph_error.replace("_", " ").lower())
             handoff = self._graph_tools.json_handoffs.get(node.node_id)
-            if handoff and adapter_error is None and not handoff.accepts(agent_result.output):
+            if (
+                handoff
+                and handoff.attempted
+                and adapter_error is None
+                and not handoff.accepts_correction(agent_result.output)
+            ):
                 adapter_error = ("CONTEXT_INVALID", "JSON correction was not an exact restatement")
-        published_port_names: list[str] = []
-        reason_code: str | None = None
+        delivery: PreparedDelivery | None = None
+        delivery_issue: str | None = None
+        requests = self.worker_requests(node.node_id)
+        bindings = self._bindings_by_producer.get(node.node_id)
+        original_output = agent_result.output
+        if adapter_error is None and agent_result.success and bindings:
+            # Stage the complete set before making even one reference visible.
+            terminal = requests[-1] if requests and requests[-1].settlement == "reported" else None
+            try:
+                delivery = prepare_delivery(
+                    node,
+                    bindings,
+                    original_output,
+                    stop_reason=terminal.stop_reason if terminal else None,
+                    terminal_digest=terminal.terminal_digest if terminal else None,
+                )
+            except DeliveryError as error:
+                delivery_issue = error.issue
+                adapter_error = (error.reason_code, str(error))
 
+        reason_code: str | None = None
         if adapter_error is not None:
             reason_code, message = adapter_error
             agent_result = agent_result.model_copy(update={"success": False, "output": message})
             queue.fail(task.id, message)
-        elif agent_result.success:
-            task_ref = None
-            port_refs: dict[tuple[str, str], ScopedContextRef] = {}
-            if agent_result.output.strip() and not _valid_text(agent_result.output):
-                self._invalid_task_outputs.add(node.node_id)
-            elif agent_result.output.strip():
-                if node.node_id in self._json_task_producers and not _strict_json_value(
-                    agent_result.output
-                ):
-                    self._invalid_task_json.add(node.node_id)
-                task_ref = self._store.append_exact(
-                    ContextBlock(
-                        block_id=f"task-output:{node.node_id}",
-                        kind=ContextKind.DEPENDENCY_OUTPUT,
-                        content=agent_result.output,
-                        version=1,
-                        source=f"anycode_task:{node.node_id}",
-                        task_id=node.node_id,
-                        owner_agent_id=node.agent_id,
-                    ),
-                    producer_id=node.agent_id,
-                )
-            port_values, invalid_ports = _extract_port_values(node, agent_result.output)
-            self._invalid_ports.update((node.node_id, name) for name in invalid_ports)
-            for port in node.output_ports:
-                if port.port_name not in port_values:
-                    continue
-                ref = self._store.append_exact(
-                    ContextBlock(
-                        block_id=f"port-output:{node.node_id}:{port.port_name}",
-                        kind=ContextKind.DEPENDENCY_OUTPUT,
-                        content=port_values[port.port_name],
-                        version=1,
-                        source=f"planned_port:{node.node_id}.{port.port_name}",
-                        task_id=f"{node.node_id}.{port.port_name}",
-                        owner_agent_id=node.agent_id,
-                    ),
-                    producer_id=node.agent_id,
-                )
-                port_refs[(node.node_id, port.port_name)] = ref
-                published_port_names.append(port.port_name)
-            if task_ref is not None:
-                self._published_task_outputs[node.node_id] = task_ref
-            self._published_ports.update(port_refs)
-        else:
+        elif not agent_result.success:
             reason_code = "TASK_EXECUTION_FAILED"
+        elif delivery is not None:
+            self._publish_delivery(node, delivery)
 
         self._node_records[node.node_id] = NodeExecutionRecord(
             node_id=node.node_id,
@@ -841,13 +769,48 @@ class PlannedExecutionEngine(AtlasContextEngine):
             status="completed" if agent_result.success else "failed",
             reason_code=reason_code,
             blocked_by=(),
-            published_ports=tuple(sorted(published_port_names)),
+            published_ports=tuple(sorted(delivery.ports)) if delivery else (),
+            delivery_issue=delivery_issue,
             context_evidence=self._context_evidence.get(node.node_id),
             first_adapter_request=self._first_adapter_requests.get(node.node_id),
-            output=agent_result.output,
-            token_usage=_settled_worker_usage(self.worker_requests(node.node_id)),
+            output=original_output if delivery_issue else agent_result.output,
+            token_usage=_settled_worker_usage(requests),
         )
         return assignee, agent_result
+
+    def _publish_delivery(self, node: FrozenPlanNode, delivery: PreparedDelivery) -> None:
+        task_ref = None
+        if delivery.task_output is not None:
+            task_ref = self._store.append_exact(
+                ContextBlock(
+                    block_id=f"task-output:{node.node_id}",
+                    kind=ContextKind.DEPENDENCY_OUTPUT,
+                    content=delivery.task_output,
+                    version=1,
+                    source=f"anycode_task:{node.node_id}",
+                    task_id=node.node_id,
+                    owner_agent_id=node.agent_id,
+                ),
+                producer_id=node.agent_id,
+            )
+        port_refs: dict[tuple[str, str], ScopedContextRef] = {}
+        for name, content in delivery.ports.items():
+            ref = self._store.append_exact(
+                ContextBlock(
+                    block_id=f"port-output:{node.node_id}:{name}",
+                    kind=ContextKind.DEPENDENCY_OUTPUT,
+                    content=content,
+                    version=1,
+                    source=f"planned_port:{node.node_id}.{name}",
+                    task_id=f"{node.node_id}.{name}",
+                    owner_agent_id=node.agent_id,
+                ),
+                producer_id=node.agent_id,
+            )
+            port_refs[(node.node_id, name)] = ref
+        if task_ref is not None:
+            self._published_task_outputs[node.node_id] = task_ref
+        self._published_ports.update(port_refs)
 
     def _prepare_node_context(self, node: FrozenPlanNode) -> str:
         scope = self._store.scope
@@ -893,14 +856,6 @@ class PlannedExecutionEngine(AtlasContextEngine):
                 (required_refs if binding.required else optional_refs).append(ev_ref)
             elif binding.source_kind == "task_output":
                 assert binding.producer_node is not None
-                if binding.producer_node in self._invalid_task_outputs or (
-                    binding.expected_type == "json"
-                    and binding.producer_node in self._invalid_task_json
-                ):
-                    raise ContextInvalid(
-                        f"task output from {binding.producer_node!r} "
-                        f"is not valid {binding.expected_type}"
-                    )
                 out_ref = self._published_task_outputs.get(binding.producer_node)
                 if out_ref is None:
                     if binding.required:
@@ -921,10 +876,6 @@ class PlannedExecutionEngine(AtlasContextEngine):
             else:
                 assert binding.producer_node is not None and binding.output_port is not None
                 source_port = (binding.producer_node, binding.output_port)
-                if source_port in self._invalid_ports:
-                    raise ContextInvalid(
-                        f"producer port {binding.producer_node}.{binding.output_port} is malformed"
-                    )
                 port_ref = self._published_ports.get(source_port)
                 if port_ref is None:
                     if binding.required:
@@ -1119,6 +1070,9 @@ class PlannedExecutionAdapter:
                             "reason_code": records[node.node_id].reason_code
                             if node.node_id in records
                             else None,
+                            "delivery_issue": records[node.node_id].delivery_issue
+                            if node.node_id in records
+                            else None,
                             "worker_id": node.node_id,
                             "agent_id": node.agent_id,
                             "profile": node.profile_alias,
@@ -1175,7 +1129,11 @@ class PlannedExecutionAdapter:
             for rec in records.values():
                 if rec.status != "completed" and rec.reason_code is not None:
                     failure_code = rec.reason_code
-                    failure_message = rec.output
+                    failure_message = (
+                        f"Context delivery failed ({rec.delivery_issue})"
+                        if rec.delivery_issue
+                        else rec.output
+                    )
                     break
             if failure_code is None:
                 failure_code = "EXECUTION_FAILED"
@@ -1200,6 +1158,7 @@ class PlannedExecutionAdapter:
                 "status": rec.status,
                 "reason_code": rec.reason_code,
                 "blocked_by": list(rec.blocked_by),
+                "delivery_issue": rec.delivery_issue,
             }
             for node_id, rec in sorted(records.items())
         }

@@ -14,6 +14,7 @@ from atlasos.planning.ir import (
     OUTPUT_PORTS_ENVELOPE_KEY,
     PLAN_COMPILER_VERSION,
     PLANNED_CONTEXT_LAYOUT_VERSION,
+    ContextBindingSpec,
     EvidenceRef,
     FrozenExecutionPlan,
     FrozenPlanNode,
@@ -116,6 +117,25 @@ def _trusted_system_prompt(
     )
 
 
+def _delivery_requirements(bindings: tuple[ContextBindingSpec, ...], producer: str) -> str:
+    """Expose only the producer's output requirements, never downstream input names."""
+    lines: list[str] = []
+    for binding in bindings:
+        if binding.producer_node != producer or binding.contract is None:
+            continue
+        target = f"port {binding.output_port}" if binding.output_port else "entire reply"
+        if not binding.required:
+            target += " (if present)"
+        constraints = []
+        if binding.contract.required_fields:
+            keys = ", ".join(binding.contract.required_fields)
+            constraints.append(f"JSON object with required top-level keys [{keys}]")
+        if binding.contract.max_bytes is not None:
+            constraints.append(f"at most {binding.contract.max_bytes} UTF-8 bytes")
+        lines.append(f"\nDELIVERY ({target}): " + ", ".join(constraints))
+    return "".join(dict.fromkeys(lines))
+
+
 class PlanCompiler:
     """Lower fixed per-node identities using the existing workflow compiler."""
 
@@ -205,6 +225,7 @@ class PlanCompiler:
                     or node.node_id in json_task_outputs
                 ),
             )
+            system_prompt += _delivery_requirements(admitted.context_bindings, node.node_id)
             nodes.append(
                 FrozenPlanNode(
                     node_id=node.node_id,

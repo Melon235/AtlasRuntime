@@ -325,6 +325,15 @@ class DeepSeekAdapter:
         latency_ms = (time.perf_counter() - started) * 1000.0
 
         content, stop_reason, fallback = parse_chat_response(completion)
+        # The compatibility parser defaults a missing reason to a successful stop.
+        # Preserve uncertainty so planned workers cannot certify incomplete replies.
+        if completion.choices[0].finish_reason not in (
+            "stop",
+            "length",
+            "tool_calls",
+            "content_filter",
+        ):
+            stop_reason = "unknown"
         raw_usage = getattr(completion, "usage", None)
         mapping = _usage_mapping(raw_usage)
         if self._on_transport is not None:

@@ -14,11 +14,13 @@ import re
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from types import MappingProxyType
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from anycode.core.orchestrator import TaskSpec
 from anycode.types import AgentConfig
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from atlasos.planning.strict_json import MAX_JSON_BYTES
 
 PLAN_SCHEMA_VERSION = "plan-ir-v1"
 PLAN_COMPILER_VERSION = "plan-compiler-v3"
@@ -140,6 +142,25 @@ class ExecutionEdgeSpec(BaseModel):
     target_node: str = Field(min_length=1, max_length=64, pattern=PORTABLE_ID_PATTERN)
 
 
+class ContextContract(BaseModel):
+    """Optional limits on the delivered value of one producer binding."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    required_fields: tuple[
+        Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[\w.-]+$")], ...
+    ] = Field(default=(), max_length=32, description="Required top-level JSON object keys.")
+    max_bytes: int | None = Field(default=None, strict=True, ge=1, le=MAX_JSON_BYTES)
+
+    @model_validator(mode="after")
+    def _validate_constraints(self) -> ContextContract:
+        if not self.required_fields and self.max_bytes is None:
+            raise ValueError("a delivery contract requires at least one constraint")
+        if len(set(self.required_fields)) != len(self.required_fields):
+            raise ValueError("required fields must be unique")
+        return self
+
+
 class ContextBindingSpec(BaseModel):
     """Explicit data dependency targeting a consumer input slot."""
 
@@ -158,9 +179,18 @@ class ContextBindingSpec(BaseModel):
     expected_type: BindingExpectedType = "markdown"
     cardinality: Literal["single"] = "single"
     required: bool = Field(default=True, strict=True)
+    contract: ContextContract | None = Field(
+        default=None,
+        description="Optional producer output limits. Omit for evidence or unconstrained inputs.",
+    )
 
     @model_validator(mode="after")
     def _validate_source_fields(self) -> ContextBindingSpec:
+        if self.contract is not None:
+            if self.source_kind == "evidence_ref":
+                raise ValueError("evidence_ref cannot declare a delivery contract")
+            if self.contract.required_fields and self.expected_type != "json":
+                raise ValueError("required_fields requires a JSON binding")
         if self.source_kind == "evidence_ref":
             if not self.evidence_id:
                 raise ValueError("evidence_ref binding requires evidence_id")
@@ -517,7 +547,10 @@ class FrozenExecutionPlan:
             "nodes": [node.model_dump(mode="json") for node in self.nodes],
             "execution_edges": [edge.model_dump(mode="json") for edge in self.execution_edges],
             "context_bindings": [
-                binding.model_dump(mode="json") for binding in self.context_bindings
+                binding.model_dump(
+                    mode="json", exclude={"contract"} if binding.contract is None else None
+                )
+                for binding in self.context_bindings
             ],
             "scheduler_edges": [edge.model_dump(mode="json") for edge in self.scheduler_edges],
             "final_node": self.final_node,

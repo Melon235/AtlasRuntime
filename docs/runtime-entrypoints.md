@@ -33,6 +33,22 @@ Static / Planned Coding 默认启用 `sandbox.graph_read_offset_recovery`。同�
 
 首次读取越界、已有未解决的同文件读取错误、重复越界、权限拒绝及后端故障均不触发恢复。设为 `false` 可恢复原有行为。Main 和无工具图不受影响。
 
+显式 DAG 的节点通过 `task_output` 或 `producer_port` 交付数据时，宿主先核对最后一次已结算回复。只有结束原因为 `end_turn`、没有待执行的工具调用、交付内容与最后回复一致，才能进入格式检查。仅凭输出 Token 数无法判断截断。长度受限、被过滤、结束原因未知的回复即使能解析也不交付。无工具图、混合类型和关闭格式纠正的图执行相同检查。
+
+宿主先检查同一生产节点的所有绑定，再向 Context Store 登记被绑定的输出。缺少必需值返回 `MISSING_REQUIRED_CONTEXT`，已提供但格式、类型或契约不合格返回 `CONTEXT_INVALID`。该节点失败时不发布任何输出，依赖节点以 `BLOCKED_DEPENDENCY` 停止。可选值缺失沿用省略规则。消费端仍须逐项获得授权。检查失败不重跑工具，也不会撤销已经完成的文件操作。
+
+在绑定中按需添加 `contract`。下面的绑定要求 `report` 是有两个指定顶层键的 JSON 对象，交付给写入节点的内容最多占 2048 个 UTF-8 字节。
+
+```json
+{
+  "source_kind": "producer_port", "producer_node": "read", "output_port": "report",
+  "consumer_node": "write", "input_slot": "findings", "expected_type": "json",
+  "contract": {"required_fields": ["changes", "checks"], "max_bytes": 2048}
+}
+```
+
+`required_fields` 只检查顶层键是否存在，值可以是 `null`。多端口 JSON 按交付时序列化后的端口值计算字节数。契约随计划冻结，只向生产节点提示输出约束，不能用于 `evidence_ref` 或授予新权限。不填 `contract` 时保留原有绑定格式。可从 `dependency_admission[节点 ID].delivery_issue` 查看具体失败原因，从 `execution_usage.by_node[节点 ID].requests` 查看每次的 `stop_reason`、`max_tokens` 和实际用量。新增诊断字段不含原文。
+
 Static / Planned Coding 默认启用 `context.graph_json_reply_hint`。编译器在冻结计划时，为下列节点说明最终回复会被整体解析，必须直接返回 JSON，不要附加 Markdown 代码围栏或解释文字。
 
 - 输出协议为 `json` 或 `ports_envelope` 的节点。多端口仍按原协议使用顶层 `ports` 对象。
