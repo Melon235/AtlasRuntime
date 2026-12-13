@@ -89,6 +89,7 @@ SELECTORS = (
     "tests/integration/test_graph_json_reply.py",
     "tests/integration/test_graph_json_handoff.py",
     "tests/integration/test_planner_binding_sources.py",
+    "tests/integration/test_planner_coding_contract.py",
     "tests/integration/test_observability.py",
     "tests/integration/test_workbench_v1.py",
     "tests/unit/test_workbench_projection.py",

@@ -11,6 +11,14 @@
 | Workbench 自定义 Static DAG（无工具） | 静态 DAG 设计器 → PlanningRun.freeze_static → PlannedExecutionAdapter | 用户指定节点、依赖、输出传递与最终节点；不调用 Planner |
 | Workbench Static / Planned Coding | Host `--workbench-fixture` 声明 → admission / compiler → graph executor | 固定 Git fixture、路径权限、单 Writer、封存与验证；没有 `--mode planned_dag` CLI 参数 |
 
+Planned Coding 默认启用 `PlannerConfig.coding_contract_hint`。规划器从第一次请求起就会收到以下规则，以及下表中的绑定来源说明。
+
+- `read_only` 节点的 `paths` 必须为空。需要读取的文件只填入 `read_paths`。最终节点的两个列表都必须为空。
+- `write_paths` 节点将每个写入目标同时列入自身的 `paths` 和 `read_paths`。读写操作分别受宿主授权约束。
+- 执行边只决定顺序。通过 `context_bindings` 传递结果时，简单摘要可用文本类型的 `task_output`。写入文件的格式与传给下游的回复格式分别指定。
+
+设为 `False` 可恢复原系统提示。提示计入请求摘要与预算估算。宿主仍按原规则检查提案，不会代填路径、变更权限或增加重试。静态图和无工具工作流不使用这段提示。
+
 Planner 默认不重试。仅当宿主策略授权、且 `PlannerConfig.max_repairs=1` 时，Planner 才能在共享预算内请求一次结构修复。若 `context_bindings` 的来源字段组合无效，修复诊断会指出首个可识别的数组下标、该来源适用的固定规则，并提示保留已有的有效字段。新增诊断不回显模型给出的字段值。
 
 | 来源 | 应填写的来源字段，其余应省略或设为 `null` |
@@ -19,7 +27,7 @@ Planner 默认不重试。仅当宿主策略授权、且 `PlannerConfig.max_repa
 | `producer_port` 命名端口 | `producer_node` 和已声明的 `output_port` |
 | `evidence_ref` 证据引用 | `evidence_id` |
 
-将 `PlannerConfig.binding_repair_hint` 设为 `False` 可恢复原诊断。首轮请求、输出 Schema、严格校验和权限检查保持不变。静态图不调用 Planner。
+将 `PlannerConfig.binding_repair_hint` 设为 `False` 可恢复原修复诊断。该开关只影响已授权的修复请求，独立于 `coding_contract_hint`。静态图不调用 Planner。
 
 Static / Planned Coding 默认启用 `sandbox.graph_read_offset_recovery`。同一节点已成功读取某个授权文件后，若再次读取该文件时起始行超过末行，工具可用本次已获授权的内容返回一次首页，注明越界位置和实际行号。首页最多返回 64 行，遵守更小的正数 `limit`。含行号和说明的结果超过 4096 字节时，保留原越界错误。该操作不会再请求沙箱，主机在对应 action 上记录 `recovery=READ_OFFSET_RANGE`。
 

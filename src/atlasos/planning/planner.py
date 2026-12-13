@@ -68,6 +68,7 @@ class PlannerConfig(BaseModel):
     completion_reserve: int | None = Field(default=None, ge=0)
     use_response_format: bool = True
     binding_repair_hint: bool = True
+    coding_contract_hint: bool = True
 
 
 @dataclass(frozen=True)
@@ -118,6 +119,20 @@ _SOURCE_RULES = {
         "For evidence_ref set evidence_id. Leave producer_node and output_port absent or null."
     ),
 }
+
+
+# The schema describes individual fields, but the Host checks these combinations.
+_CODING_CONTRACT = (
+    "Governed coding checklist (subject to Host policy):\n"
+    "- In workspace_intent, paths is only for writes. For read_only set paths=[] "
+    "and list any files to read in read_paths. The final node is read_only with both lists empty.\n"
+    "- For write_paths, put each exact write target in BOTH paths and read_paths of the "
+    "same coding node. It can read its other inputs directly via read_paths. "
+    "Use only files allowed by the Host for each operation.\n"
+    "- Execution edges order nodes. Use context_bindings to pass results. "
+    "For a simple summary prefer a text task_output. A file's format does not dictate "
+    "the worker's reply format.\n" + "\n".join(f"- {rule}" for rule in _SOURCE_RULES.values())
+)
 
 
 def _binding_repair_hint(parsed: dict[str, Any], error: ValidationError) -> str:
@@ -396,6 +411,9 @@ class Planner:
         base_prompt = _format_planner_user_prompt(
             request, evidence, self._catalog, projection=projection
         )
+        system_prompt = _PLANNER_SYSTEM_PROMPT
+        if self._config.coding_contract_hint and projection["execution"] == "governed_coding":
+            system_prompt += "\n" + _CODING_CONTRACT
         response_format = None
         if self._config.use_response_format:
             response_format = schema_to_openai_response_format(RawPlanCandidate)
@@ -430,7 +448,7 @@ class Planner:
             request_digest = hashlib.sha256(
                 json.dumps(
                     {
-                        "system": _PLANNER_SYSTEM_PROMPT,
+                        "system": system_prompt,
                         "messages": [
                             {
                                 "role": m.role,
@@ -446,14 +464,14 @@ class Planner:
 
             reserve = max(self._config.max_tokens, self._config.completion_reserve or 0)
             prompt_estimate = self._tokenizer.count_text(
-                _PLANNER_SYSTEM_PROMPT
+                system_prompt
             ) + self._tokenizer.count_messages(messages)
             worker_label = f"planner:{kind}:{attempt_idx}"
 
             adapter = self._adapter
             options = LLMChatOptions(
                 model=self._config.model,
-                system_prompt=_PLANNER_SYSTEM_PROMPT,
+                system_prompt=system_prompt,
                 max_tokens=self._config.max_tokens,
                 temperature=self._config.temperature,
             )
