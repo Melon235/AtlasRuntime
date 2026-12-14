@@ -99,11 +99,16 @@ from pathlib import Path
 from atlasos.planning.remote import run_remote_plan
 from atlasos.remote_mcp import read_remote_server
 
+
 async def execute_reads(run, model, adapters, output: Path):
     docs = read_remote_server(Path("docs-read-only.json"))
     return await run_remote_plan(
-        run, model=model, servers={"documents": docs},
-        run_dir=output, adapter_factory=adapters, worker_timeout=120,
+        run,
+        model=model,
+        servers={"documents": docs},
+        run_dir=output,
+        adapter_factory=adapters,
+        worker_timeout=120,
     )
 ```
 
