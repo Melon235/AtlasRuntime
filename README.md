@@ -182,6 +182,8 @@ uv run --no-sync atlas workbench local --port 8001
 
 如需跨主机使用 MCP，请先阅读[远程 MCP 接入与安全校验](docs/remote-mcp.md)。根据[示例配置](examples/remote-mcp.json)声明 HTTPS 服务和工具权限后，用 `atlas mcp-check <配置文件>` 检查连接和工具定义。远程服务默认关闭。
 
+只有受管代理出口时，可参考[匿名查询 Microsoft Learn 的配置](examples/microsoft-learn-mcp.json)。在 Python 宿主中运行 PlanDAG 时，可以[为指定节点分配只读 MCP 工具](docs/remote-mcp.md#分配给-plandag-节点)。汇总节点只接收已声明的交付内容。
+
 ## 文档导航
 
 | 开始使用 | 理解设计 | 核对证据 |

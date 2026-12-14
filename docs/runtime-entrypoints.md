@@ -6,6 +6,7 @@
 | `atlas workbench local` | 同一应用，启用 `local-tools` Host profile | 确定性 Agent，真实本地 stdio MCP；写操作需绑定审批 |
 | `atlas mcp-check FILE` | 校验宿主声明，通过 HTTPS 初始化并发现获准工具 | 会联系目标并在配置时发送认证信息，工具调用次数为零 |
 | `atlas web --provider deterministic --remote-mcp FILE` | 在本机 Workbench 启用[远程 MCP](remote-mcp.md) | 只连宿主指定的 HTTPS 端点，写操作逐次审批 |
+| Python 宿主 `run_remote_plan(...)` | [按节点授权](remote-mcp.md#分配给-plandag-节点)，复用 PlanningRun、AnyCode 和交付检查 | 显式启用的只读 PlanDAG，无工作区权限，汇总节点没有工具 |
 | `atlas web` | 既有应用服务与 Workbench；显式 Host profiles / fixture | 默认 Provider deepseek、Sandbox enabled；使用前配置权限与服务，不用于无凭据快速开始 |
 | `atlas run ... --mode workflow` | ApplicationService → 固定研究 / 评审 AtlasWorkflow | 内置 Static DAG，不是任意 DAG 文件 CLI |
 | `atlas run ... --mode main_direct` | `main_driven.run_goal` → 单 Main | 不创建委派工具；需已授权工作区 / Provider |

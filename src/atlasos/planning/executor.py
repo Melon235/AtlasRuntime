@@ -23,7 +23,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass
-from typing import Any, Literal, get_args
+from typing import TYPE_CHECKING, Any, Literal, get_args
 
 from anycode import TeamConfig
 from anycode.core.agent import Agent
@@ -91,6 +91,9 @@ from atlasos.planning.json_handoff import JSONHandoff
 from atlasos.planning.session import PlanningRun
 from atlasos.planning.turns import WorkerTurns
 from atlasos.tools.conversation import CURRENT_TASK_ID, reset_current_task_id, set_current_task_id
+
+if TYPE_CHECKING:
+    from atlasos.planning.remote import RemoteGraphTools
 
 _EMPTY_USAGE = TokenUsage(input_tokens=0, output_tokens=0)
 
@@ -494,7 +497,7 @@ class PlannedExecutionEngine(AtlasContextEngine):
         store: RunScopedContextStore,
         evidence_refs: dict[str, ScopedContextRef],
         budget_state: RunBudgetState,
-        graph_tools: GraphTools | None = None,
+        graph_tools: GraphTools | RemoteGraphTools | None = None,
     ) -> None:
         super().__init__(
             config,
@@ -1008,7 +1011,7 @@ class PlannedExecutionAdapter:
         adapter_factory: AdapterFactory,
         on_progress: Callable[[OrchestratorEvent], None] | None,
         finalize_budget: bool = True,
-        graph_tools: GraphTools | None = None,
+        graph_tools: GraphTools | RemoteGraphTools | None = None,
     ) -> PlannedExecutionResult:
         snapshot_identity = {
             "snapshot_id": frozen_plan.snapshot_id,

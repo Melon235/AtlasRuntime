@@ -1,0 +1,21 @@
+{
+  "name": "learn",
+  "url": "https://learn.microsoft.com/api/mcp",
+  "allowed_hosts": [
+    "learn.microsoft.com"
+  ],
+  "timeout": 20,
+  "tools": [
+    {
+      "name": "microsoft_docs_search",
+      "description": "Search public Microsoft Learn documentation",
+      "side_effecting": false,
+      "decision": "ALLOW",
+      "schema_sha256": "0ba81bee28db54ede813ea4f4969ce8a144c1393dbd5c0b0f76efc8aa2b29f84"
+    }
+  ],
+  "egress": "managed_proxy",
+  "allowed_agents": [
+    "main"
+  ]
+}

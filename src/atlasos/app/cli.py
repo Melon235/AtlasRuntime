@@ -504,6 +504,7 @@ def mcp_check(path: Path = typer.Argument(...)) -> None:
             return {
                 "server": server.name,
                 "transport": server.transport,
+                "egress": server.egress,
                 "tools": [
                     {
                         "name": t["tool"],

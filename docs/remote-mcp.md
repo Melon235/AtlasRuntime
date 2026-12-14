@@ -52,7 +52,19 @@ AtlasRuntime 可主动连接其他主机上的 **MCP Streamable HTTP（HTTPS）*
 }
 ```
 
-每个会话核验解析返回的所有地址，任一不允许就终止。连接固定到第一个获准 IP，保留原域名用于 Host、SNI 和证书验证。禁止回环、链路本地、组播等非目标地址，不跟随重定向，不使用环境代理或响应 Cookie。连接超时或结果不明时不会自动重试写操作，请先在服务端核对执行记录。
+每个会话核验本机解析返回的所有地址，任一不允许就终止。默认 `egress: direct` 忽略环境代理，连接固定到第一个获准 IP，保留原域名用于 Host、SNI 和证书验证。禁止回环、链路本地、组播等非目标地址。两种出口均拒绝重定向和响应 Cookie。连接超时或结果不明时不会自动重试写操作，请先在服务端核对执行记录。
+
+### 受管代理出口
+
+只在宿主信任出口网关、且数据允许发送到公网的情况下使用 `egress: managed_proxy`。它只接受单一公网域名、HTTPS 443、系统 CA、匿名访问和明确允许的只读工具。不能同时设置 `private_ips`、`auth_token_env`、`ca_file` 或需要审批的工具。
+
+宿主读取 `HTTPS_PROXY`，未设置时读取 `https_proxy`。代理地址只允许无凭据的 HTTP 或 HTTPS 站点根地址。没有代理、配置无效或握手失败都会停止。不会因 `NO_PROXY` 改成直连。CONNECT 使用获准域名，客户端仍验证目标证书。网关负责最终的域名解析和目的 IP 策略，客户端无法固定网关实际使用的 IP。需要精确固定目标 IP 的部署请保持直连。
+
+在已有受信任网关配置的环境里执行以下命令。它会访问 Microsoft Learn 的公开 MCP 端点，初始化并检查一个已固定契约的查询工具，不会发起文档搜索。直接出网的环境可复制示例并将 `egress` 改为 `direct`。如果服务更新了契约，先独立核对定义，再决定是否更新摘要。
+
+```sh
+uv run --no-sync atlas mcp-check examples/microsoft-learn-mcp.json
+```
 
 ## 在 AtlasRuntime 工作流中使用
 
@@ -78,6 +90,32 @@ Agent 用 `tool.search` 搜索 `lookup`，再通过 `dispatch_action` 调用 `mc
 
 原 `tools.mcp_servers` 只接受 stdio。使用过裸 HTTP 客户端配置的宿主需要迁移到 `tools.remote_mcp_servers`，显式声明目标和工具授权。
 
+## 分配给 PlanDAG 节点
+
+Python 宿主可以调用 `atlasos.planning.remote.run_remote_plan`。下面的宿主函数接收已有的 `PlanningRun`、模型适配器工厂和本轮新目录。调用前先由该 `PlanningRun` 完成 `propose`，或通过 `candidate=` 传入静态 `RawPlanCandidate`。每个执行对象只能使用一次。
+
+```python
+from pathlib import Path
+from atlasos.planning.remote import run_remote_plan
+from atlasos.remote_mcp import read_remote_server
+
+async def execute_reads(run, model, adapters, output: Path):
+    docs = read_remote_server(Path("docs-read-only.json"))
+    return await run_remote_plan(
+        run, model=model, servers={"documents": docs},
+        run_dir=output, adapter_factory=adapters, worker_timeout=120,
+    )
+```
+
+这里的 `documents` 必须是实际非最终节点。若节点选用 `research_worker`，宿主在这份 JSON 中设置 `"allowed_agents": ["research_worker:documents"]`。只保留该节点需要的 `ALLOW` 且 `side_effecting: false` 的工具。建议固定 `schema_sha256`，并把任务约束写入节点的输出契约。适配器工厂接收节点 ID，返回常规 AnyCode 模型适配器。
+
+1. 宿主按节点 ID 和已验证的角色冻结工具授权。未知节点、最终节点授权、工作区读写路径和需审批工具都会被拒绝。模型无法在提案中提交目标 URL 或令牌。
+2. 每个节点使用自己的工具目录。实际发现的名称必须与冻结计划一致。派发时同时核对运行、角色身份、节点 ID 及当前任务。没有授权的节点也不会继承 Shell、文件或其它工具。
+3. 结果经既有 Context Plane 交付。生产者违反必填字段契约或请求不可用的工具时，下游依赖会被阻止。汇总节点没有远程工具。确需写入时，单独通过 Workbench 对目标和参数逐次审批。
+4. 调用方可查看 `result.execution`、各节点的 `result.events` 及宿主执行证据 `result.workers`。运行目录可能含业务数据，请限制访问。
+
+需要独立 Main 的宿主可使用 `atlasos.tools.remote_scope.read_scope` 异步上下文管理器，将其 `registry`、`runtime.executor`、`runtime` 和 `security` 传给 `AtlasAgentRunner`，并由宿主绑定运行标识、工作节点和取消检查。已有的编码 CLI 和默认工作流不会自动开启此路径。
+
 ## 安全边界
 
 - 未声明的工具和未明确授权的工具默认拒绝。只读工具必须同时声明 `ALLOW` 和 `side_effecting: false`。默认按有副作用处理，写操作使用 `REQUIRE_HUMAN`。系统不会依据远程服务自报的只读提示自动授权。实际服务行为仍需宿主核实，建议为只读工具配只读凭据。
@@ -94,7 +132,7 @@ Agent 用 `tool.search` 搜索 `lookup`，再通过 `dispatch_action` 调用 `mc
 | `CREDENTIAL` | 宿主进程是否能读取专用令牌 |
 | `DNS_ADDRESS_POLICY` | 所有解析结果是否符合地址策略，内网 IP 是否逐个获准 |
 | `CA_BUNDLE` | PEM 文件是否存在、可读且不超过 1 MiB |
-| `HTTPS_TLS_INITIALIZE` | 服务端口、TLS 证书链和域名、认证要求、端点路径及 MCP 协议兼容性 |
+| `HTTPS_TLS_INITIALIZE` | 服务端口、TLS 证书链和域名、认证要求、端点路径及 MCP 协议兼容性。受管出口还需检查代理设置与网关策略 |
 | `TOOL_DISCOVERY` 或 `TOOL_SCHEMA` | 服务是否提供所声明的工具，定义是否合法，摘要是否改变 |
 
 ## 设计记录 · PROPOSED
@@ -102,3 +140,9 @@ Agent 用 `tool.search` 搜索 `lookup`，再通过 `dispatch_action` 调用 `mc
 2026-12-14，依据本次需求为 AtlasRuntime 增加可选的跨主机 MCP 支持。原受管入口在创建连接时拒绝非 stdio 传输，旧的渐进式注册路径直接使用上游客户端。两个入口现在复用同一份宿主声明和校验逻辑，协议交给锁定版本的 MCP SDK，工具执行仍由 AnyCode 完成。Workbench 复用 M3 策略、M4 动作账本和 M6 审批。独立异步任务持有 SDK 会话，隔离传输失败与外层任务取消。
 
 移除远程声明即可恢复默认关闭状态。测试覆盖离线协议交互、模型替身工作流、审批与重检。真实服务的证书、认证、权限及工具语义仍需要由部署环境核实。
+
+### 2026-12-15 只读节点与显式受管出口 · PROPOSED
+
+本次用户要求验证异机服务、节点交付和安全校验，授权范围为 Cloud 中的可选实现和验证。既有工作流目录无法让每个 PlanDAG 节点单独持有授权，一些 Cloud 网络只允许代理出口。保持原有入口并仅部署在能直连的环境是可行的备选方案，但无法覆盖这两种使用条件。
+
+保留默认直连。只在匿名读场景允许显式受管出口，代价是依赖网关的解析及出口策略。新增 Python 宿主组合入口，沿用现有冻结、执行、预算和交付机制。每个获准节点独立建连，增加了握手开销。验证包括默认模式回归、代理策略、真实 SDK、身份隔离、工具错误、下游阻断和连接释放。回退时删除代理配置并停用 `run_remote_plan`，原工作流、Workbench 和历史记录维持原样。本设计尚未获准默认发布。

@@ -27,7 +27,7 @@ _MAX_RESPONSE = 1024 * 1024
 
 
 async def resolve_target(server: RemoteMCPServer) -> str:
-    """Check every returned address once. Connect by numeric IP without resolving again."""
+    """Check all local answers. Direct egress uses that numeric IP for the TCP connection."""
     url = httpx.URL(server.url)
     host = url.raw_host.decode("ascii")
     if host not in server.allowed_hosts:
@@ -74,8 +74,35 @@ class _LimitedStream(httpx.AsyncByteStream):
         await self.stream.aclose()
 
 
+def _managed_proxy() -> httpx.URL:
+    """Use only the Host-selected gateway. Never fall back to a direct connection."""
+    raw = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
+    if not raw:
+        raise ValueError("managed HTTPS proxy is not configured")
+    if (
+        not raw.isascii()
+        or not raw.isprintable()
+        or any(ch in raw for ch in (" ", "@", "?", "#", "\\", "%"))
+    ):
+        raise ValueError("unsupported managed HTTPS proxy")
+    try:
+        proxy = httpx.URL(raw)
+    except httpx.InvalidURL:
+        raise ValueError("unsupported managed HTTPS proxy") from None
+    if (
+        proxy.scheme not in ("http", "https")
+        or not proxy.host
+        or proxy.userinfo
+        or proxy.raw_path != b"/"
+        or proxy.fragment
+        or proxy.port == 0
+    ):
+        raise ValueError("unsupported managed HTTPS proxy")
+    return proxy
+
+
 class PinnedHTTPS(httpx.AsyncBaseTransport):
-    """Pin the TCP destination but keep the HTTPS authority for Host, SNI and cert checks."""
+    """Pin the endpoint and TLS authority. Only direct egress owns the final TCP address."""
 
     def __init__(
         self, server: RemoteMCPServer, address: str, context: ssl.SSLContext, token: str | None
@@ -86,7 +113,18 @@ class PinnedHTTPS(httpx.AsyncBaseTransport):
         self.address = server.check_address(address)
         self._token = token
         self._session_id: str | None = None
-        self._http = httpx.AsyncHTTPTransport(verify=context, trust_env=False, retries=0)
+        self.target = self.endpoint.copy_with(host=self.address)
+        proxy = None
+        if server.egress == "managed_proxy":
+            if token is not None:
+                raise ValueError("managed MCP egress is anonymous")
+            proxy = _managed_proxy()
+            # CONNECT must carry the allowed DNS name so the managed gateway can apply its
+            # own policy. TLS still verifies that DNS name. No direct-IP fallback is allowed.
+            self.target = self.endpoint
+        self._http = httpx.AsyncHTTPTransport(
+            verify=context, trust_env=False, retries=0, proxy=proxy
+        )
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         if request.url != self.endpoint or request.method not in {"GET", "POST", "DELETE"}:
@@ -106,7 +144,7 @@ class PinnedHTTPS(httpx.AsyncBaseTransport):
             headers["mcp-session-id"] = self._session_id
         pinned = httpx.Request(
             request.method,
-            self.endpoint.copy_with(host=self.address),
+            self.target,
             headers=headers,
             stream=request.stream,
             extensions={

@@ -53,6 +53,7 @@ class RemoteMCPServer(BaseModel):
     url: str = Field(max_length=2048, repr=False)
     allowed_hosts: tuple[str, ...] = Field(min_length=1, max_length=32)
     private_ips: tuple[str, ...] = Field(default=(), max_length=32)
+    egress: Literal["direct", "managed_proxy"] = "direct"
     auth_token_env: str | None = Field(
         default=None, pattern=r"^ATLASOS_MCP_[A-Z0-9_]+$", max_length=128, repr=False
     )
@@ -120,6 +121,21 @@ class RemoteMCPServer(BaseModel):
                 self.check_address(allowed)
         if self.ca_file is not None and not self.ca_file.is_absolute():
             raise ValueError("remote MCP CA file must be an absolute path")
+        # Public, anonymous queries only. A trusted egress gateway owns final DNS.
+        if self.egress == "managed_proxy" and (
+            self.auth_token_env
+            or self.private_ips
+            or self.ca_file
+            or uri.port not in (None, 443)
+            or len(self.allowed_hosts) != 1
+            or "." not in host
+            or host[-1].isdigit()
+            or any(
+                t.decision == "REQUIRE_HUMAN" or (t.decision == "ALLOW" and t.side_effecting)
+                for t in self.tools
+            )
+        ):
+            raise ValueError("managed egress requires a single public, anonymous read-only service")
         names = {t.name.replace("-", "_").replace(".", "_") for t in self.tools}
         if any(
             not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}", a) for a in self.allowed_agents

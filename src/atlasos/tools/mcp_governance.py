@@ -140,6 +140,7 @@ class MCPConnection:
         *,
         run_id: str,
         agent_id: str | None,
+        worker_id: str | None = None,
         permit: Callable[[], bool],
         emit: Callable[[dict[str, Any]], None],
         dispatch_guard: Callable[[], AbstractContextManager[Any]] = nullcontext,
@@ -149,6 +150,10 @@ class MCPConnection:
         self.approval_active = approval_active
         self.last_output: str | None = None
         self.client: MCPClient
+        if worker_id is not None and (
+            not isinstance(config, RemoteMCPServer) or not agent_id or not worker_id
+        ):
+            raise ValueError("a distinct worker ID requires an explicit remote agent")
         if isinstance(config, RemoteMCPServer):
             from .mcp_http import RemoteClient
 
@@ -167,6 +172,7 @@ class MCPConnection:
         if len(self.grants) != len(grants):
             raise ValueError("duplicate MCP Host grant")
         self.run_id, self.agent_id = run_id, agent_id
+        self.worker_id = worker_id if worker_id is not None else agent_id
         self.permit, self.emit = permit, emit
         self.dispatch_guard = dispatch_guard
         self.identity = canonical_digest(config.model_dump(mode="json"))
@@ -255,7 +261,7 @@ class MCPConnection:
         async def execute(validated: RootModel[dict[str, Any]], context: ToolUseContext):
             identity = context.execution_context
             attrs = identity.attributes if identity else {}
-            bound = attrs.get("run_id") == self.run_id and attrs.get("worker_id") == self.agent_id
+            bound = attrs.get("run_id") == self.run_id and attrs.get("worker_id") == self.worker_id
             if self.remote:
                 grant = self.grants.get(name)
                 if self.agent_id is not None:
@@ -288,7 +294,7 @@ class MCPConnection:
                 "tool": name,
                 "tool_id": base.name,
                 "tool_digest": digest,
-                "node_id": self.agent_id,
+                "node_id": self.worker_id,
                 "input_digest": canonical_digest(validated.model_dump(mode="json")),
             }
             # Linearize dispatch admission with Workbench cancel, then release before awaiting I/O.
