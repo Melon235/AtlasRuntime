@@ -167,6 +167,8 @@ class SchedulerConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     policy: SchedulerPolicy = "upstream_default"
+    graph_coding_max_turns: int = Field(default=12, ge=4, le=20, strict=True)
+    graph_turn_closeout: bool = Field(default=True, strict=True)
 
 
 class ProviderConfig(BaseModel):

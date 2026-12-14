@@ -23,7 +23,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from anycode import TeamConfig
 from anycode.core.agent import Agent
@@ -44,6 +44,7 @@ from anycode.types import (
     OrchestratorConfig,
     OrchestratorEvent,
     RouteDecision,
+    StopReasonCode,
     StreamEvent,
     Task,
     TextBlock,
@@ -88,6 +89,7 @@ from atlasos.planning.ir import (
 )
 from atlasos.planning.json_handoff import JSONHandoff
 from atlasos.planning.session import PlanningRun
+from atlasos.planning.turns import WorkerTurns
 from atlasos.tools.conversation import CURRENT_TASK_ID, reset_current_task_id, set_current_task_id
 
 _EMPTY_USAGE = TokenUsage(input_tokens=0, output_tokens=0)
@@ -127,6 +129,7 @@ class NodeExecutionRecord:
     output: str | None
     token_usage: TokenUsage
     delivery_issue: str | None = None
+    worker_stop_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -172,10 +175,19 @@ class _WorkerRequestEvidence:
     received_event: bool = False
     request_sha256: str | None = None
     tool_names: tuple[str, ...] = ()
+    turn: int | None = None
+    turn_phase: str | None = None
+    admission_rejection: dict[str, int] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
             "transport": self.transport,
+            **({"turn": self.turn, "turn_phase": self.turn_phase} if self.turn is not None else {}),
+            **(
+                {"admission_rejection": self.admission_rejection}
+                if self.admission_rejection
+                else {}
+            ),
             "max_tokens": self.max_tokens,
             "stop_reason": self.stop_reason,
             **(
@@ -213,6 +225,7 @@ class _PlannedObservedAdapter:
         capture_request_identity: bool = False,
         request_allowed: Callable[[], bool] | None = None,
         json_handoff: JSONHandoff | None = None,
+        turns: WorkerTurns | None = None,
     ) -> None:
         self._adapter = adapter
         self._node = node
@@ -223,6 +236,7 @@ class _PlannedObservedAdapter:
         self._capture_request_identity = capture_request_identity
         self._request_allowed = request_allowed
         self._json_handoff = json_handoff
+        self._turns = turns
         self._sink = sink
         self._error_sink = error_sink
         self._budget = budget_state
@@ -241,6 +255,13 @@ class _PlannedObservedAdapter:
                 if expected_tools
                 else None
             ),
+        ).estimate_prompt_tokens
+        self._estimate_text_only = RunBudgetHook(
+            budget_state,
+            worker=node.agent_id,
+            model=model,
+            system_prompt=node.system_prompt,
+            completion_reserve=max_tokens,
         ).estimate_prompt_tokens
         self._requests = requests
 
@@ -294,23 +315,45 @@ class _PlannedObservedAdapter:
         }
 
     @asynccontextmanager
-    async def _reserve_request(
+    async def _reserve_request[T: LLMChatOptions](
         self,
         transport: Literal["stream", "chat"],
         messages: list[LLMMessage],
-        options: LLMChatOptions,
-    ) -> AsyncIterator[_WorkerRequestEvidence]:
+        options: T,
+    ) -> AsyncIterator[tuple[_WorkerRequestEvidence, T]]:
         request = _WorkerRequestEvidence(transport, self._max_tokens)
+        if self._turns is not None:
+            request.turn = self._turns.used
+            request.turn_phase = self._turns.phase
+        text_only = request.turn_phase == "text_only"
+        estimate = self._estimate_text_only if text_only else self._estimate
         self._requests.append(request)
         try:
             reservation = await self._budget.admit(
                 worker=self._node.agent_id,
-                prompt_estimate=self._estimate(messages),
+                prompt_estimate=estimate(messages),
                 completion_reserve=self._max_tokens,
             )
         except RunBudgetExhausted as error:
             request.settlement = "rejected"
             request.reason_code = "BUDGET_EXHAUSTED"
+            # Capture this admission before yielding to any concurrent worker.
+            rejection = self._budget.last_admission_rejection or {}
+            if rejection.get("worker") == self._node.agent_id:
+                request.admission_rejection = {
+                    key: rejection[key]
+                    for key in (
+                        "used_tokens",
+                        "reserved_tokens",
+                        "written_off_tokens",
+                        "remaining_tokens",
+                        "raw_prompt_estimate",
+                        "scaled_prompt_estimate",
+                        "completion_reserve",
+                        "estimated_tokens",
+                    )
+                    if type(rejection.get(key)) is int and rejection[key] >= 0
+                }
             message = safe_exception_message(error)
             self._error_sink[self._node.node_id] = (request.reason_code, message)
             # AnyCode treats this exception as terminal instead of trying a chat fallback.
@@ -323,11 +366,13 @@ class _PlannedObservedAdapter:
         request.reservation = reservation
         try:
             self._observe(messages, options)
-            request.tool_names = tuple(tool.name for tool in options.tools or ())
+            # Check the full frozen grant before narrowing the outgoing surface.
+            outgoing = options.model_copy(update={"tools": None}) if text_only else options
+            request.tool_names = tuple(tool.name for tool in outgoing.tools or ())
             request.request_sha256 = full_prompt_hash(
-                options.system_prompt, messages, options.tools
+                outgoing.system_prompt, messages, outgoing.tools
             )
-            yield request
+            yield request, outgoing
         except (Exception, asyncio.CancelledError, GeneratorExit) as error:
             code = error.reason_code if isinstance(error, PlanError) else "PROVIDER_FAILURE"
             message = safe_exception_message(error)
@@ -390,16 +435,16 @@ class _PlannedObservedAdapter:
         self._error_sink.pop(self._node.node_id, None)
 
     async def chat(self, messages: list[LLMMessage], options: LLMChatOptions) -> LLMResponse:
-        async with self._reserve_request("chat", messages, options) as request:
-            response = await self._adapter.chat(messages, options)
+        async with self._reserve_request("chat", messages, options) as (request, outgoing):
+            response = await self._adapter.chat(messages, outgoing)
             await self._settle_response(request, response)
             return response
 
     async def stream(
         self, messages: list[LLMMessage], options: LLMStreamOptions
     ) -> AsyncIterator[StreamEvent]:
-        async with self._reserve_request("stream", messages, options) as request:
-            async for event in self._adapter.stream(messages, options):
+        async with self._reserve_request("stream", messages, options) as (request, outgoing):
+            async for event in self._adapter.stream(messages, outgoing):
                 if event.type == "error":
                     if isinstance(event.data, Exception):
                         raise event.data
@@ -719,6 +764,7 @@ class PlannedExecutionEngine(AtlasContextEngine):
             return None
 
         assignee, agent_result = outcome
+        native_stop = agent_result.stop_reason.code if agent_result.stop_reason else None
         adapter_error = self._adapter_errors.pop(node.node_id, None)
         if self._graph_tools is not None:
             graph_error = await self._graph_tools.finish_node(node)
@@ -771,6 +817,11 @@ class PlannedExecutionEngine(AtlasContextEngine):
             blocked_by=(),
             published_ports=tuple(sorted(delivery.ports)) if delivery else (),
             delivery_issue=delivery_issue,
+            worker_stop_reason=(
+                native_stop
+                if native_stop is None or native_stop in get_args(StopReasonCode)
+                else "unknown"
+            ),
             context_evidence=self._context_evidence.get(node.node_id),
             first_adapter_request=self._first_adapter_requests.get(node.node_id),
             output=original_output if delivery_issue else agent_result.output,
@@ -1038,6 +1089,7 @@ class PlannedExecutionAdapter:
                 capture_request_identity=graph_tools is not None,
                 request_allowed=graph_tools.requests_open if graph_tools else None,
                 json_handoff=graph_tools.json_handoffs.get(node_id) if graph_tools else None,
+                turns=graph_tools.turns[node_id] if graph_tools else None,
             )
 
         token = _ACTIVE_PLANNED_DISPATCH.set(_dispatch)
@@ -1074,6 +1126,11 @@ class PlannedExecutionAdapter:
                             if node.node_id in records
                             else None,
                             "worker_id": node.node_id,
+                            "worker_execution": graph_tools.turns[node.node_id].evidence(
+                                records[node.node_id].worker_stop_reason
+                                if node.node_id in records
+                                else None
+                            ),
                             "agent_id": node.agent_id,
                             "profile": node.profile_alias,
                             "allowed_tools": node.allowed_tools,
@@ -1170,6 +1227,7 @@ class PlannedExecutionAdapter:
             known_input = prompt_tokens_from_usage(rec.token_usage)
             known_output = rec.token_usage.output_tokens
             usage_by_node[node_id] = {
+                "worker_stop_reason": rec.worker_stop_reason,
                 "usage_status": ("mixed" if known else "unknown")
                 if unknown
                 else ("reported" if known else "not_sent"),

@@ -8,7 +8,7 @@ from anycode.types import TextBlock, ToolUseBlock
 
 from atlasos.app.goal_sandbox import GoalSandboxOptions
 from atlasos.budget import RunBudgetState
-from atlasos.config import AtlasConfig, ContextConfig
+from atlasos.config import AtlasConfig, ContextConfig, SchedulerConfig
 from atlasos.context.store import RunScopedContextStore
 from atlasos.planning import (
     ContextBindingSpec,
@@ -44,6 +44,9 @@ async def _run(
     contract: ContextContract | None = None,
     bind_private: bool = False,
     last_settlement: str = "reported",
+    scheduler: SchedulerConfig | None = None,
+    writer_script: list[TextBlock | ToolUseBlock] | None = None,
+    stream_fallback: bool = False,
 ):
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -72,7 +75,10 @@ async def _run(
         sandbox=GoalSandboxOptions(
             provider="fake", require_real=False, provider_factory=lambda _: provider
         ),
-        config=AtlasConfig(context=ContextConfig(graph_json_fence_repair=enabled)),
+        config=AtlasConfig(
+            context=ContextConfig(graph_json_fence_repair=enabled),
+            scheduler=scheduler or SchedulerConfig(),
+        ),
         limit_tokens=100_000,
     )
     producer, consumer = ("write", "final") if writer else ("read", "write")
@@ -139,6 +145,8 @@ async def _run(
         "final": [TextBlock(text="Complete")],
     }
     scripts[producer][-1:] = [TextBlock(text=first), answer]
+    if writer_script is not None:
+        scripts["write"] = writer_script
     if last_settlement == "written_off":
         # An exhausted script raises on the first correction request.
         scripts[producer].pop()
@@ -148,8 +156,12 @@ async def _run(
     record = result.sandbox["execution"][producer]
     assert len(record["requests"]) == len(workers[producer].observed) + (
         last_settlement == "rejected"
+    ) + int(stream_fallback)
+    if stream_fallback:
+        assert record["requests"][0]["settlement"] == "written_off"
+    assert all(
+        req["settlement"] == "reported" for req in record["requests"][int(stream_fallback) : -1]
     )
-    assert all(req["settlement"] == "reported" for req in record["requests"][:-1])
     assert record["requests"][-1]["settlement"] == last_settlement
     return result, workers, record["json_handoff"]
 
@@ -264,6 +276,14 @@ async def test_correction_must_fit_the_shared_budget(
     assert len(workers["read"].observed) == 2 and not workers["write"].observed
     assert result.execution.budget["admission_rejections"] == 1
     assert result.execution.budget["reserved_tokens"] == 0
+    rejected = result.sandbox["execution"]["read"]["requests"][-1]
+    admission = rejected["admission_rejection"]
+    assert rejected["turn"] == 3 and "worker" not in admission
+    assert admission["remaining_tokens"] == 1
+    assert admission["estimated_tokens"] > admission["remaining_tokens"]
+    assert admission["estimated_tokens"] == (
+        admission["scaled_prompt_estimate"] + admission["completion_reserve"]
+    )
 
 
 def _finish(monkeypatch: pytest.MonkeyPatch, text: str, reason: str) -> None:

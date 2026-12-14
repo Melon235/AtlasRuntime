@@ -46,7 +46,7 @@ from atlasos.planning.paths import portable_path
 from atlasos.planning.planner import PlannerConfig
 from atlasos.planning.session import PlanningRun
 from atlasos.sandbox.tools import TOOL_ERROR_MODE_CORRECTED
-from atlasos.workers.catalog import WorkerCatalog
+from atlasos.workers.catalog import DEFAULT_PROFILES, WorkerCatalog
 
 Mode = Literal["static", "planned"]
 _BINDING_TASK = "graph-coding-workspace"
@@ -179,7 +179,18 @@ class GraphCodingRun:
         self._regular = frozenset(
             file.path for file in snapshot.files if file.mode in {"100644", "100755"}
         )
-        self._catalog = catalog or WorkerCatalog()
+        # Resolve once before compilation. Explicit catalogs and other agent modes
+        # retain their own limits. The frozen plan and worker factory share this one.
+        self._catalog = catalog or WorkerCatalog(
+            tuple(
+                profile.model_copy(
+                    update={"max_turns": self._config.scheduler.graph_coding_max_turns}
+                )
+                if profile.profile_id == "coding_worker"
+                else profile
+                for profile in DEFAULT_PROFILES
+            )
+        )
         self._run = PlanningRun(
             request,
             explorer=explorer,
@@ -392,6 +403,7 @@ class GraphCodingRun:
                 seal=seal,
                 worker_timeout=self._worker_timeout,
                 json_fence_repair=self._config.context.graph_json_fence_repair,
+                turn_closeout=self._config.scheduler.graph_turn_closeout,
             )
             (self._run_dir / "frozen-plan.json").write_text(plan.canonical_json, encoding="utf-8")
             execution = await PlannedExecutionAdapter()._run_admitted(

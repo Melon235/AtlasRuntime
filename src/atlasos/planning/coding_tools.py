@@ -35,6 +35,7 @@ from atlasos.ownership.policy import WorkspaceOwnershipPolicy
 from atlasos.planning.coding_artifacts import WorkspaceSeal, digest
 from atlasos.planning.ir import FrozenExecutionPlan, FrozenPlanNode, PlanError
 from atlasos.planning.json_handoff import JSONHandoff, required_json_producers
+from atlasos.planning.turns import WorkerTurns
 from atlasos.sandbox.models import ProjectSandboxBinding
 from atlasos.sandbox.tools import MAX_GOVERNED_FILE_BYTES, RecoveredFileRead
 from atlasos.tool_outcomes import KnownToolError
@@ -110,6 +111,7 @@ class GraphTools:
         ],
         worker_timeout: float,
         json_fence_repair: bool = False,
+        turn_closeout: bool = False,
     ) -> None:
         self.plan = plan
         self.sandbox = sandbox
@@ -199,6 +201,29 @@ class GraphTools:
             )
             for key in required_json_producers(plan)
         }
+        self.turns = {
+            node.node_id: WorkerTurns(
+                node.max_turns,
+                closeout=(
+                    turn_closeout
+                    and node.profile_alias == "coding_worker"
+                    and bool(node.allowed_tools)
+                ),
+                ready=lambda item=node: self._ready_for_delivery(item),
+                handoff=self.json_handoffs.get(node.node_id),
+            )
+            for node in plan.nodes
+        }
+
+    def _ready_for_delivery(self, node: FrozenPlanNode) -> bool:
+        return (
+            self.requests_open()
+            and node.node_id in self.active
+            and not self.failed_operations.get(node.node_id)
+            and (
+                not node.write_paths or any(self.completed_writes.get(p) for p in node.write_paths)
+            )
+        )
 
     def requests_open(self) -> bool:
         return not self.closed and not self.uncertain
@@ -251,6 +276,8 @@ class GraphTools:
             self.lifecycle.append("workspace_sealed")
         if self.failed_operations.get(node.node_id):
             return "GRAPH_TOOL_FAILED"
+        if self.turns[node.node_id].issue:
+            return "TASK_EXECUTION_FAILED"
         return None
 
     def definitions_for(self, node: FrozenPlanNode) -> tuple[LLMToolDef, ...]:
@@ -288,7 +315,11 @@ class GraphTools:
             typed,
             self._registries[node.node_id],
             cast(ToolExecutor, self),
-            hooks=[self.runtime.conversation_hook(), *([handoff] if handoff else [])],
+            hooks=[
+                *([handoff] if handoff else []),
+                self.turns[node.node_id],
+                self.runtime.conversation_hook(),
+            ],
             output_validators=[handoff] if handoff else None,
             conversation_store=self.runtime.conversation_store,
             tool_runtime=self.runtime,

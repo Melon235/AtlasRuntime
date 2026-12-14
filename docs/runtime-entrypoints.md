@@ -49,6 +49,12 @@ Static / Planned Coding 默认启用 `sandbox.graph_read_offset_recovery`。同�
 
 `required_fields` 只检查顶层键是否存在，值可以是 `null`。多端口 JSON 按交付时序列化后的端口值计算字节数。契约随计划冻结，只向生产节点提示输出约束，不能用于 `evidence_ref` 或授予新权限。不填 `contract` 时保留原有绑定格式。可从 `dependency_admission[节点 ID].delivery_issue` 查看具体失败原因，从 `execution_usage.by_node[节点 ID].requests` 查看每次的 `stop_reason`、`max_tokens` 和实际用量。新增诊断字段不含原文。
 
+Static / Planned Coding 的默认目录在编译前用 `scheduler.graph_coding_max_turns` 设置 `coding_worker` 上限，默认 12，接受 4 到 20 的整数。显式传入的 WorkerCatalog 使用自己的上限。其他角色、Main、总 Token 预算、单次输出上限和超时保持原有配置。
+
+`scheduler.graph_turn_closeout` 默认开启。具有工具且上限至少 4 轮的编码节点在还剩 3 轮时收到收敛提醒，在剩 2 轮时完成必要工具操作。最后一轮只用于文本交付，宿主移除工具定义并在执行前拦截任何工具调用。写入未确认或仍有未解决的操作错误时跳过最后一次请求。空回复、未完整结束的回复和明确的 `ATLAS_INCOMPLETE` 都无法放行下游。原有工作区封存、交付契约、依赖授权和预算校验仍须通过。设置上限为 8 且关闭收尾即可恢复旧行为。
+
+图执行证据 `execution[节点 ID].worker_execution` 分别记录进入的原生回合数、上限、AnyCode 停止原因、收尾开关、阶段及异常。`requests` 中的 `turn` 和 `turn_phase` 可把流式请求和同轮回退对应起来。每个请求独立计费或预留。请求的 `stop_reason` 来自模型，节点的 `reason_code` 由宿主裁定。未获准发出的请求会记录 `admission_rejection`，含剩余量、输入估算、输出预留及合计需求。只记录可获得的证据，不从请求次数推断原因。
+
 Static / Planned Coding 默认启用 `context.graph_json_reply_hint`。编译器在冻结计划时，为下列节点说明最终回复会被整体解析，必须直接返回 JSON，不要附加 Markdown 代码围栏或解释文字。
 
 - 输出协议为 `json` 或 `ports_envelope` 的节点。多端口仍按原协议使用顶层 `ports` 对象。
