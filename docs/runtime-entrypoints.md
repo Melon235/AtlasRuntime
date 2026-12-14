@@ -4,6 +4,8 @@
 |---|---|---|
 | `atlas workbench` | `cli.workbench` → `create_app`，deterministic、read_only、sandbox disabled | Loopback，只读历史投影，无真实 Provider / Sandbox |
 | `atlas workbench local` | 同一应用，启用 `local-tools` Host profile | 确定性 Agent，真实本地 stdio MCP；写操作需绑定审批 |
+| `atlas mcp-check FILE` | 校验宿主声明，通过 HTTPS 初始化并发现获准工具 | 会联系目标并在配置时发送认证信息，工具调用次数为零 |
+| `atlas web --provider deterministic --remote-mcp FILE` | 在本机 Workbench 启用[远程 MCP](remote-mcp.md) | 只连宿主指定的 HTTPS 端点，写操作逐次审批 |
 | `atlas web` | 既有应用服务与 Workbench；显式 Host profiles / fixture | 默认 Provider deepseek、Sandbox enabled；使用前配置权限与服务，不用于无凭据快速开始 |
 | `atlas run ... --mode workflow` | ApplicationService → 固定研究 / 评审 AtlasWorkflow | 内置 Static DAG，不是任意 DAG 文件 CLI |
 | `atlas run ... --mode main_direct` | `main_driven.run_goal` → 单 Main | 不创建委派工具；需已授权工作区 / Provider |
@@ -71,6 +73,7 @@ Static / Planned Coding 另有独立的 `context.graph_json_fence_repair` 开关
 `atlas web --projects-root <目录>` 启用编码运行的项目选择和新建。该目录的直接子目录可以是已有的、具有干净提交的独立 Git 工作树。新建项目包含已提交的 `main.py`。四种编码模式共用项目目录，固定提交及准入文件，每次运行各自创建沙箱并把导出保存在运行目录中。要让后续运行使用某次产物，先将选定的修改提交到项目。确定性配置仅提供 Main 项目模式。
 
 `atlas web --local-mcp` 启用可信本地工具 profile，不接受来自页面的任意 Server 命令。
+`atlas web --remote-mcp FILE` 可以重复指定不同的宿主 JSON 文件。工作流可在 `tools.remote_mcp_servers` 中单独授权只读工具。原有 `tools.mcp_servers` 仅接受 stdio。
 保留 `--read-only`、`--provider deterministic`、`--no-sandbox` 等已有显式开关；后者表示 Host 执行，不能描述为隔离环境。
 真实配置见源码 [config.py](../src/atlasos/config.py)、[服务](../src/atlasos/app/service.py)、[Sandbox 配置](../src/atlasos/sandbox/models.py)。
 密钥仅放入本机私有环境，不写进 Git、UI 本地任务或公开日志。

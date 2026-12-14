@@ -1,12 +1,13 @@
 """Host-bound MCP adapters over AnyCode's client, bridge and sole ToolRegistry.
 
 Only the trusted composition constructs these bindings. Discovery and annotations grant nothing.
-The MCP SDK owns stdio transport and child cleanup; no protocol or retry loop lives here.
+The MCP SDK owns stdio and Streamable HTTP. No protocol or retry loop lives here.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
 from copy import deepcopy
@@ -20,8 +21,10 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError as SchemaError
 from mcp import StdioServerParameters, stdio_client
 from pydantic import RootModel, model_validator
+from referencing import Registry
 
 from atlasos.actions.binding import canonical_digest
+from atlasos.remote_mcp import RemoteCheckError, RemoteMCPServer
 
 
 @dataclass(frozen=True)
@@ -62,7 +65,28 @@ class OwnedStdioClient(MCPClient):
             self._session = session
 
 
-def exact_input_model(schema: dict[str, Any]) -> type[RootModel[dict[str, Any]]]:
+def _schema_for_disclosure(value: Any) -> Any:
+    """Omit remote prose from model-visible schemas. Preserve property names and literal values."""
+    if isinstance(value, list):
+        return [_schema_for_disclosure(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    projected = {}
+    for key, child in value.items():
+        if key in {"title", "description", "examples", "default", "$comment"}:
+            continue
+        if key in {"properties", "$defs", "definitions", "patternProperties", "dependentSchemas"}:
+            projected[key] = {name: _schema_for_disclosure(sub) for name, sub in child.items()}
+        elif key in {"enum", "const", "dependentRequired"}:
+            projected[key] = deepcopy(child)
+        else:
+            projected[key] = _schema_for_disclosure(child)
+    return projected
+
+
+def exact_input_model(
+    schema: dict[str, Any], *, remote: bool = False
+) -> type[RootModel[dict[str, Any]]]:
     """Validate original JSON Schema before M3, without lossy/coercing field conversion."""
     schema = deepcopy(schema)
 
@@ -78,7 +102,8 @@ def exact_input_model(schema: dict[str, Any]) -> type[RootModel[dict[str, Any]]]
 
     reject_remote(schema)
     Draft202012Validator.check_schema(schema)
-    validator = Draft202012Validator(schema)
+    validator = Draft202012Validator(schema, registry=Registry())
+    disclosure = _schema_for_disclosure(schema) if remote else schema
 
     class ExactInput(RootModel[dict[str, Any]]):
         @model_validator(mode="before")
@@ -86,6 +111,11 @@ def exact_input_model(schema: dict[str, Any]) -> type[RootModel[dict[str, Any]]]
         def validate_schema(cls, value: Any) -> Any:
             if not isinstance(value, dict):
                 raise ValueError("MCP arguments must be an object")
+            if (
+                remote
+                and len(json.dumps(value, allow_nan=False, ensure_ascii=False).encode()) > 16384
+            ):
+                raise ValueError("remote MCP input exceeds limit")
             try:
                 validator.validate(value)
             except SchemaError as error:
@@ -95,7 +125,7 @@ def exact_input_model(schema: dict[str, Any]) -> type[RootModel[dict[str, Any]]]
 
         @classmethod
         def model_json_schema(cls, *args: Any, **kwargs: Any) -> dict[str, Any]:
-            return deepcopy(schema)
+            return deepcopy(disclosure)
 
     return ExactInput
 
@@ -105,43 +135,97 @@ class MCPConnection:
 
     def __init__(
         self,
-        config: MCPServerConfig,
-        grants: tuple[MCPToolGrant, ...],
+        config: MCPServerConfig | RemoteMCPServer,
+        grants: tuple[MCPToolGrant, ...] = (),
         *,
         run_id: str,
-        agent_id: str,
+        agent_id: str | None,
         permit: Callable[[], bool],
         emit: Callable[[dict[str, Any]], None],
         dispatch_guard: Callable[[], AbstractContextManager[Any]] = nullcontext,
+        approval_active: Callable[[str, dict[str, Any]], bool] | None = None,
     ) -> None:
-        if config.transport != "stdio":
-            raise ValueError("WP2 qualified transport is local stdio only")
-        self.config = config
+        self.remote = None
+        self.approval_active = approval_active
+        self.last_output: str | None = None
+        self.client: MCPClient
+        if isinstance(config, RemoteMCPServer):
+            from .mcp_http import RemoteClient
+
+            self.remote = config = RemoteMCPServer.model_validate(config)
+            if grants:
+                raise ValueError("remote MCP grants must come from the Host declaration")
+            grants = tuple(MCPToolGrant(g.name, g.decision, g.side_effecting) for g in config.tools)
+            self.config = config.client_config()
+            self.client = RemoteClient(config)
+        else:
+            if config.transport != "stdio" or agent_id is None:
+                raise ValueError("use an explicit RemoteMCPServer for remote MCP")
+            self.config = config
+            self.client = OwnedStdioClient(config)
         self.grants = {g.tool: g for g in grants}
         if len(self.grants) != len(grants):
             raise ValueError("duplicate MCP Host grant")
         self.run_id, self.agent_id = run_id, agent_id
         self.permit, self.emit = permit, emit
         self.dispatch_guard = dispatch_guard
-        self.client = OwnedStdioClient(config)
         self.identity = canonical_digest(config.model_dump(mode="json"))
         self.tools: list[dict[str, Any]] = []
         self.definitions: list[ToolDefinition] = []
 
     async def connect(self) -> None:
+        try:
+            await self._discover()
+        except BaseException as exc:
+            self.definitions.clear()
+            self.tools.clear()
+            await self.client.disconnect()
+            if self.remote and isinstance(exc, Exception):
+                stage = getattr(self.client, "stage", "CONFIGURATION")
+                self.emit(
+                    {
+                        "kind": "mcp_rejected",
+                        "server": self.config.name,
+                        "reason": f"REMOTE_MCP_{stage}_FAILED",
+                    }
+                )
+                raise RemoteCheckError(stage) from None
+            raise
+
+    async def _discover(self) -> None:
         await self.client.connect()
+        declared = {}
+        if self.remote:
+            from .mcp_http import RemoteClient
+
+            assert isinstance(self.client, RemoteClient)
+            self.identity = canonical_digest(
+                [self.remote.model_dump(mode="json"), self.client.binding]
+            )
+            declared = {t.name: t for t in self.remote.tools}
         seen = set()
         for info in await self.client.discover_tools():
             grant = self.grants.get(info.name, MCPToolGrant(info.name))
+            schema_digest = canonical_digest(info.input_schema)
+            if self.remote:
+                rule = declared.get(info.name)
+                if not rule or rule.decision == "DENY":
+                    continue
+                if rule.schema_sha256 and rule.schema_sha256 != schema_digest:
+                    raise ValueError("discovered schema differs from Host pin")
+                # Include the admitted, unprefixed name for keyword discovery. The index
+                # treats the complete mcp_server_tool identifier as a single token.
+                info = info.model_copy(update={"description": f"{rule.name} {rule.description}"})
             base = mcp_tool_to_definition(self.config.name, info, self.client)
             if base.name in seen:
                 raise ValueError("MCP tool identity collision")
             seen.add(base.name)
-            schema_digest = canonical_digest(info.input_schema)
             tool_identity = canonical_digest([self.identity, info.name, schema_digest])
             definition = base.model_copy(
                 update={
-                    "input_model": exact_input_model(info.input_schema),
+                    "input_model": exact_input_model(
+                        info.input_schema, remote=self.remote is not None
+                    ),
                     "description": f"[MCP:{self.config.name}] binding:{tool_identity} "
                     + info.description,
                     "side_effecting": grant.side_effecting,
@@ -171,11 +255,31 @@ class MCPConnection:
         async def execute(validated: RootModel[dict[str, Any]], context: ToolUseContext):
             identity = context.execution_context
             attrs = identity.attributes if identity else {}
-            if (
-                attrs.get("run_id") != self.run_id
-                or attrs.get("worker_id") != self.agent_id
-                or not self.permit()
-            ):
+            bound = attrs.get("run_id") == self.run_id and attrs.get("worker_id") == self.agent_id
+            if self.remote:
+                grant = self.grants.get(name)
+                if self.agent_id is not None:
+                    bound = bound and self.agent_id == context.agent.name
+                if self.agent_id is None:
+                    # Progressive tool registries are already private to a run.
+                    bound = (
+                        attrs.get("run_id", self.run_id) == self.run_id
+                        and attrs.get("worker_id", context.agent.name) == context.agent.name
+                    )
+                bound = bool(
+                    bound
+                    and context.agent.name in self.remote.allowed_agents
+                    and grant
+                    and (
+                        grant.decision == "ALLOW"
+                        or (
+                            grant.decision == "REQUIRE_HUMAN"
+                            and self.approval_active
+                            and self.approval_active(base.name, validated.model_dump(mode="json"))
+                        )
+                    )
+                )
+            if not bound or not self.permit():
                 return ToolResult(
                     data="action_denied: MCP identity or run state", is_error=True, retry_safe=False
                 )
@@ -216,6 +320,8 @@ class MCPConnection:
                 )
             if not isinstance(result.data, str) or len(result.data.encode()) > 65536:
                 result = ToolResult(data="MCP result rejected", is_error=True, retry_safe=False)
+            if self.remote and not result.is_error:
+                self.last_output = result.data
             self.emit(
                 {
                     **event,

@@ -96,6 +96,7 @@ SELECTORS = (
     "tests/unit/test_workbench_projection.py",
     "tests/unit/test_replay_sources.py",
     "tests/unit/test_mcp_governance.py",
+    "tests/unit/test_remote_mcp.py",
     "tests/unit/test_workflow.py",
     "tests/unit/test_vnext_context_authz.py",
     "tests/unit/test_delegation_routing.py",

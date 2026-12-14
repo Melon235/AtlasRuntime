@@ -23,6 +23,8 @@ from pydantic import (
     model_validator,
 )
 
+from atlasos.remote_mcp import RemoteMCPServer
+
 SchedulerPolicy = Literal["upstream_default", "capability", "context_aware", "cache_aware"]
 ContextPolicy = Literal["upstream_default", "task_scoped"]
 RendererPolicy = Literal[
@@ -215,6 +217,26 @@ class ToolsConfig(BaseModel):
     embedding_model: str | None = None
     max_results: int = Field(default=3, ge=1, le=10)
     mcp_servers: tuple[MCPServerConfig, ...] = ()
+    remote_mcp_servers: tuple[RemoteMCPServer, ...] = ()
+
+    @model_serializer(mode="wrap")
+    def _serialize_tools(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # Keep established experiment digests stable when remote MCP is disabled.
+        value = handler(self)
+        if not self.remote_mcp_servers:
+            value.pop("remote_mcp_servers", None)
+        return value
+
+    @model_validator(mode="after")
+    def check_mcp(self):
+        if any(server.transport != "stdio" for server in self.mcp_servers):
+            raise ValueError("declare HTTPS servers under tools.remote_mcp_servers")
+        names = [s.name for s in (*self.mcp_servers, *self.remote_mcp_servers)]
+        if len(set(names)) != len(names):
+            raise ValueError("duplicate MCP server name")
+        for remote in self.remote_mcp_servers:
+            remote.check_progressive()
+        return self
 
 
 class TrajectoryConfig(BaseModel):

@@ -35,6 +35,7 @@ from atlasos.app.workbench import (
     create_workbench_router,
     local_origin,
 )
+from atlasos.remote_mcp import RemoteMCPServer
 
 STATIC = Path(__file__).resolve().parent / "static"
 INDEX = STATIC / "index.html"
@@ -75,6 +76,7 @@ def create_app(
     workbench_fixtures: tuple[WorkbenchFixture, ...] = (),
     projects_root: Path | None = None,
     local_mcp: bool = False,
+    remote_mcp: tuple[RemoteMCPServer, ...] = (),
     workspace_roots: tuple[Path, ...] | None = None,
 ) -> FastAPI:
     runs_root = Path(runs_root).resolve()
@@ -179,6 +181,20 @@ def create_app(
             "Local MCP / human approval",
             model="deterministic-mcp",
             mcp_host=local_host(),
+        )
+    for server in remote_mcp:
+        from atlasos.app.tool_governance import remote_host
+
+        profile_id = "remote-" + server.name
+        if profile_id in workbench.profiles:
+            raise ValueError("duplicate remote tool profile")
+        workbench.profiles[profile_id] = WorkbenchProfile(
+            profile_id,
+            "main_direct",
+            "mcp",
+            f"Remote MCP / {server.name}",
+            model="deterministic-mcp",
+            mcp_host=remote_host(server),
         )
     app.state.workbench = workbench
     app.include_router(create_workbench_router(workbench))

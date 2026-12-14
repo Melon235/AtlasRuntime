@@ -485,6 +485,49 @@ class WorkbenchPreset(StrEnum):
     LOCAL = "local"
 
 
+@app.command("mcp-check")
+def mcp_check(path: Path = typer.Argument(...)) -> None:
+    """Check a Host HTTPS declaration and list admitted tools without calling them."""
+    import asyncio
+
+    from atlasos.remote_mcp import RemoteCheckError, read_remote_server
+
+    async def discover() -> dict[str, Any]:
+        from atlasos.tools.mcp_governance import MCPConnection
+
+        server = read_remote_server(path)
+        connection = MCPConnection(
+            server, run_id="check", agent_id="main", permit=lambda: False, emit=lambda event: None
+        )
+        try:
+            await connection.connect()
+            return {
+                "server": server.name,
+                "transport": server.transport,
+                "tools": [
+                    {
+                        "name": t["tool"],
+                        "schema_sha256": t["schema_digest"],
+                        "decision": t["decision"],
+                    }
+                    for t in connection.tools
+                ],
+            }
+        finally:
+            await connection.close()
+
+    try:
+        _print_json(asyncio.run(discover()))
+    except RemoteCheckError as error:
+        return _error(error)
+    except ImportError:
+        return _error(ValueError("install the locked mcp extra to check HTTPS services"))
+    except Exception:
+        return _error(
+            ValueError("remote MCP check failed. Check the local declaration and tool grants.")
+        )
+
+
 @app.command("workbench")
 def workbench(
     preset: WorkbenchPreset = typer.Argument(WorkbenchPreset.PREVIEW),
@@ -560,6 +603,11 @@ def web(
         "--local-mcp",
         help="Enable the trusted local stdio MCP tools and human review profile.",
     ),
+    remote_mcp: list[Path] | None = typer.Option(
+        None,
+        "--remote-mcp",
+        help="Host HTTPS MCP declaration in JSON. Repeat for multiple services.",
+    ),
 ) -> None:
     """Start the loopback-only FastAPI Web UI, including the read-only replay workbench."""
     import uvicorn
@@ -568,6 +616,19 @@ def web(
     from atlasos.app.replay.sources import ReplayConfigError, parse_root_specs
     from atlasos.app.web import create_app
     from atlasos.app.workbench import read_workbench_fixture
+    from atlasos.remote_mcp import read_remote_server
+
+    try:
+        remotes = tuple(read_remote_server(path) for path in remote_mcp or ())
+        if remotes and host not in {"127.0.0.1", "localhost", "::1"}:
+            raise ValueError("remote MCP requires a loopback Workbench")
+        if len({r.name for r in remotes}) != len(remotes) or any(
+            "main" not in r.allowed_agents or not any(t.decision != "DENY" for t in r.tools)
+            for r in remotes
+        ):
+            raise ValueError("expected unique remote MCP profiles with main agent and tool grants")
+    except ValueError as error:
+        return _error(error)
 
     try:
         roots = parse_root_specs(
@@ -611,6 +672,7 @@ def web(
         workbench_fixtures=fixtures,
         projects_root=projects_root,
         local_mcp=local_mcp,
+        remote_mcp=remotes,
     )
     console.print(f"console:   http://{host}:{port}/          (live runs, provider={provider})")
     console.print(f"workbench: http://{host}:{port}/workbench")

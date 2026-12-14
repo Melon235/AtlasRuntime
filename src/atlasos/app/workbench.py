@@ -20,7 +20,15 @@ from fastapi import APIRouter, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.routing import APIRoute
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    TypeAdapter,
+    ValidationError,
+    field_validator,
+)
 
 from atlasos.app import workbench_projection as project
 from atlasos.app import workbench_result
@@ -128,8 +136,16 @@ class MainIntent(WithFixture):
 class MCPIntent(Intent):
     mode: Literal["main_direct"]
     task_type: Literal["mcp"]
-    scenario: Literal["read", "write", "error", "denied", "slow"] = "read"
+    scenario: Alias = "read"
+    arguments: dict[str, JsonValue] = Field(default_factory=dict)
     value: str = Field(default="Owner approved local task", min_length=1, max_length=80)
+
+    @field_validator("arguments")
+    @classmethod
+    def bounded_arguments(cls, args: dict[str, JsonValue]) -> dict[str, JsonValue]:
+        if len(json.dumps(args, allow_nan=False, ensure_ascii=False).encode()) > 16384:
+            raise ValueError("MCP input exceeds limit")
+        return args
 
 
 class NewProject(BaseModel):
@@ -552,7 +568,15 @@ class Workbench:
                 )
             intent.max_turns = turns
         if isinstance(intent, MCPIntent) and (
-            profile.mcp_host is None or intent.scenario not in profile.mcp_host.scenario_tools
+            profile.mcp_host is None
+            or intent.scenario not in profile.mcp_host.scenario_tools
+            or (
+                profile.mcp_host.remote is not None
+                and (
+                    "scenario" not in intent.model_fields_set or "value" in intent.model_fields_set
+                )
+            )
+            or (profile.mcp_host.remote is None and "arguments" in intent.model_fields_set)
         ):
             raise WorkbenchError(
                 422, "request", "MCP_SCENARIO_UNAVAILABLE", "Unknown Host scenario."
@@ -1818,13 +1842,37 @@ def create_workbench_router(workbench: Workbench) -> APIRouter:
                     "label": p.label,
                     "servers": sorted(p.mcp_host.grants),
                     "scenarios": sorted(p.mcp_host.scenario_tools),
-                    "transport": "stdio",
+                    "transport": "streamable-http" if p.mcp_host.remote else "stdio",
+                    **(
+                        {
+                            "tools": [
+                                {
+                                    "name": t.name,
+                                    "decision": t.decision,
+                                    "description": t.description,
+                                }
+                                for t in p.mcp_host.remote.tools
+                                if t.decision != "DENY"
+                            ]
+                        }
+                        if p.mcp_host.remote
+                        else {}
+                    ),
                     "authority": "Host configuration; server descriptions do not grant access",
                 }
                 for p in workbench.profiles.values()
                 if p.mcp_host is not None
             ],
         }
+
+    @router.get("/runs/{run_id}/approvals/{approval_id}/review")
+    def mcp_review(run_id: str, approval_id: str) -> JSONResponse:
+        require_writer()
+        from atlasos.app.tool_governance import remote_review
+
+        return JSONResponse(
+            remote_review(workbench, run_id, approval_id), headers={"Cache-Control": "no-store"}
+        )
 
     @router.post("/runs/{run_id}/approvals/{approval_id}")
     def mcp_decision(run_id: str, approval_id: str, body: MCPDecision) -> dict[str, Any]:

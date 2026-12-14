@@ -1,4 +1,4 @@
-"""Workbench composition of existing M3/M4/M6 and a Host-configured local MCP client.
+"""Workbench composition of existing M3/M4/M6 and Host-configured MCP clients.
 
 Waiting for a human ends the runner and closes MCP; no waiting Worker or Sandbox is retained.
 The in-memory Workbench wake handle is required to resume. Durable records remain inspectable
@@ -35,6 +35,7 @@ from atlasos.approvals.models import ApprovalChallenge, ReviewerIdentity
 from atlasos.approvals.resume import resume_execution_suspension
 from atlasos.approvals.store import SQLiteApprovalStore
 from atlasos.ledger import SQLiteActionLedgerStore
+from atlasos.remote_mcp import RemoteMCPServer
 from atlasos.suspension.batch import ExecutionSuspended
 from atlasos.suspension.store import SQLiteSuspensionStore
 from atlasos.tools import AtlasToolRuntime
@@ -51,11 +52,21 @@ if TYPE_CHECKING:
 class MCPHost:
     """Trusted Python Host configuration; never deserialized from a Workbench request."""
 
-    servers: Callable[[Path], tuple[MCPServerConfig, ...]]
+    servers: Callable[[Path], tuple[MCPServerConfig | RemoteMCPServer, ...]]
     grants: dict[str, tuple[MCPToolGrant, ...]]
     scenario_tools: dict[str, tuple[str, str]]
     approval_seconds: float = 600.0
     public_local_review: bool = False
+    remote: RemoteMCPServer | None = None
+
+
+def remote_host(server: RemoteMCPServer) -> MCPHost:
+    tools = {t.name: (server.name, t.name) for t in server.tools if t.decision != "DENY"}
+    if "main" not in server.allowed_agents or not tools:
+        raise ValueError("remote Workbench needs an admitted main agent and tools")
+    return MCPHost(
+        servers=lambda _: (server,), grants={server.name: ()}, scenario_tools=tools, remote=server
+    )
 
 
 def local_host() -> MCPHost:
@@ -213,6 +224,7 @@ async def execute(workbench: Workbench, run: ActiveRun, intent: MCPIntent) -> st
     ledger = SQLiteActionLedgerStore(root / "mcp-actions.db")
     connections: list[MCPConnection] = []
     runtime = None
+    approved: set[tuple[str, str]] = set()
 
     def permit() -> bool:
         state = p.obj(log.detail()["state"]["run"])
@@ -238,6 +250,7 @@ async def execute(workbench: Workbench, run: ActiveRun, intent: MCPIntent) -> st
                 permit=permit,
                 emit=emit,
                 dispatch_guard=lambda: workbench.lock,
+                approval_active=lambda tool, args: (tool, input_digest(args)) in approved,
             )
             connections.append(connection)
             await connection.connect()
@@ -293,6 +306,18 @@ async def execute(workbench: Workbench, run: ActiveRun, intent: MCPIntent) -> st
                 raise RuntimeError("ambiguous suspension")
             coordinator = runtime.suspension_coordinator
             assert coordinator is not None
+            for item in active[0].pending_invocations:
+                challenge = approvals.get(item.approval_id) if item.approval_id else None
+                if (
+                    challenge
+                    and challenge.state == "APPROVED"
+                    and challenge.run_id == log.run_id
+                    and challenge.worker_id == "main"
+                    and challenge.suspension_id == active[0].suspension_id
+                    and challenge.tool_name == item.logical_tool_id
+                    and challenge.action_digest == item.action_digest
+                ):
+                    approved.add((item.logical_tool_id, item.input_digest))
             outcome = await resume_execution_suspension(
                 active[0].suspension_id,
                 runtime=runtime,
@@ -300,6 +325,7 @@ async def execute(workbench: Workbench, run: ActiveRun, intent: MCPIntent) -> st
                 context=context,
                 owner=runtime.runtime_instance_id,
             )
+            approved.clear()
             emit({"kind": "approval_revalidated", "state": outcome.status, "node_id": "main"})
             if outcome.status not in {"settled", "cleared"}:
                 return "failed"
@@ -312,14 +338,26 @@ async def execute(workbench: Workbench, run: ActiveRun, intent: MCPIntent) -> st
         target = host.scenario_tools[intent.scenario]
         tool = next(t for t in tools if (t["server"], t["tool"]) == target)
         args = (
-            {"value": intent.value}
-            if intent.scenario == "write"
-            else ({"seconds": 3.0} if intent.scenario == "slow" else {})
+            intent.arguments
+            if host.remote
+            else (
+                {"value": intent.value}
+                if intent.scenario == "write"
+                else ({"seconds": 3.0} if intent.scenario == "slow" else {})
+            )
         )
         adapter = ScriptedAdapter(
             []
             if restored
-            else [lambda: [ToolUseBlock(id="local-action", name=tool["tool_id"], input=args)]],
+            else [
+                lambda: [
+                    ToolUseBlock(
+                        id="remote-action" if host.remote else "local-action",
+                        name=tool["tool_id"],
+                        input=args,
+                    )
+                ]
+            ],
             [0],
         )
         runner = AtlasAgentRunner(
@@ -353,11 +391,18 @@ async def execute(workbench: Workbench, run: ActiveRun, intent: MCPIntent) -> st
             reset_current_task_id(token)
         emit({"kind": "agent_completed", "node_id": "main"})
         failures = any(row.state == "UNCERTAIN" for row in ledger.list())
-        denied = intent.scenario == "denied" or any(
+        denied = (not host.remote and intent.scenario == "denied") or any(
             c.state == "REJECTED" for c in approvals.list_all() if c.run_id == log.run_id
         )
-        files = [root / "local-mcp-state" / "note.json"] if intent.scenario == "write" else []
-        workbench_result.save(root, result.output, files)
+        files = (
+            [root / "local-mcp-state" / "note.json"]
+            if not host.remote and intent.scenario == "write"
+            else []
+        )
+        output = connections[0].last_output if host.remote else result.output
+        if host.remote and output is None:
+            return "failed"
+        workbench_result.save(root, output, files)
         return (
             "failed"
             if resumed_error or failures or denied or result.terminal_phase == "failed"
@@ -423,6 +468,56 @@ def _publish_runtime(
             for x in ledger.list()
         ]
         log.append("actions", {"records": rows}, "ledger")
+
+
+def remote_review(workbench: Workbench, run_id: str, approval_id: str) -> dict[str, Any]:
+    """Show only the active, digest-bound request to a local reviewer. Never journal the input."""
+    from atlasos.app.workbench import WorkbenchError
+
+    workbench._check_run_id(run_id)
+    with workbench.lock:
+        approvals, suspensions = stores(workbench.service.runs_root)
+        held = workbench.pending_mcp.get(run_id)
+        challenge = approvals.get(approval_id)
+        if held and challenge and challenge.state == "PENDING" and challenge.run_id == run_id:
+            run, intent = held
+            host = run.profile.mcp_host
+            for suspension in suspensions.active_for_run(run_id):
+                if (
+                    not host
+                    or not host.remote
+                    or suspension.worker_id != "main"
+                    or suspension.profile_id != run.profile.id
+                    or suspension.suspension_id != challenge.suspension_id
+                ):
+                    continue
+                for item in suspension.pending_invocations:
+                    args = item.canonical_input
+                    if (
+                        item.approval_id == approval_id
+                        and item.logical_tool_id == challenge.tool_name
+                        and item.preflight_outcome == "REQUIRE_HUMAN"
+                        and input_digest(args)
+                        == item.input_digest
+                        == input_digest(intent.arguments)
+                        and item.action_digest
+                        == challenge.action_digest
+                        == action_digest(
+                            principal="user:local-workbench",
+                            agent="agent:main",
+                            action=item.action,
+                            resource=item.resource,
+                            canonical_arguments=args,
+                            logical_tool_id=item.logical_tool_id,
+                        )
+                    ):
+                        return {
+                            "server": host.remote.name,
+                            "tool": intent.scenario,
+                            "arguments": args,
+                            "action_digest": item.action_digest,
+                        }
+    raise WorkbenchError(409, "approval", "REVIEW_UNAVAILABLE", "No active remote action.")
 
 
 def resolve(

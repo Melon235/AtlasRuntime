@@ -1,0 +1,23 @@
+{
+  "name": "docs",
+  "transport": "streamable-http",
+  "url": "https://docs.example.com/mcp",
+  "allowed_hosts": ["docs.example.com"],
+  "allowed_agents": ["main"],
+  "auth_token_env": "ATLASOS_MCP_DOCS_TOKEN",
+  "timeout": 15,
+  "tools": [
+    {
+      "name": "lookup",
+      "description": "按 q 查询文档",
+      "decision": "ALLOW",
+      "side_effecting": false
+    },
+    {
+      "name": "publish",
+      "description": "发布文档，需逐次核对参数并批准",
+      "decision": "REQUIRE_HUMAN",
+      "side_effecting": true
+    }
+  ]
+}

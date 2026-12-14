@@ -1006,7 +1006,7 @@
     facts(target, {model: profile.model, context_protocol: profile.context_protocol});
       if (item.task_type === "mcp") {
         form.querySelector('[type="submit"]').disabled = true;
-        const link = el("a", "打开 Tools & Approvals，选择 Host 配置的本地工具");
+        const link = el("a", "打开 Tools & Approvals，选择宿主已授权的工具");
         link.href = "/workbench?view=tools";
         target.append(link);
         return;

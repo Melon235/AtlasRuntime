@@ -359,7 +359,8 @@ class AtlasRuntime:
             trajectory_recorder=self._trajectory_recorder,
         )
         try:
-            await runtime.connect_mcp_servers(self._config.tools.mcp_servers)
+            tools = self._config.tools
+            await runtime.connect_mcp_servers((*tools.mcp_servers, *tools.remote_mcp_servers))
         except Exception as error:
             # A missing MCP server must not corrupt an otherwise valid session. Disclosed tool
             # names remain durable and will surface as tool_unavailable on dispatch.

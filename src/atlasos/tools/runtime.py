@@ -47,6 +47,7 @@ from atlasos.actions import (
 from atlasos.approvals.coordinator import ApprovalCoordinator
 from atlasos.approvals.store import SQLiteApprovalStore
 from atlasos.ledger import ActionLedgerStore, DurableActionBridge
+from atlasos.remote_mcp import RemoteMCPServer
 from atlasos.sandbox.tools import SandboxWorkspaceTools
 from atlasos.suspension.batch import BatchCall, BatchPreflight
 from atlasos.suspension.coordinator import RuntimeSuspensionCoordinator
@@ -366,14 +367,40 @@ class AtlasToolRuntime:
 
     # -- MCP lifecycle --
 
-    async def add_mcp_server(self, config: MCPServerConfig) -> tuple[str, ...]:
-        client = MCPClient(config)
-        await client.connect()
-        try:
-            names = await discover_and_register(client, config.name, self.registry)
-        except BaseException:
-            await client.disconnect()
-            raise
+    async def add_mcp_server(self, config: MCPServerConfig | RemoteMCPServer) -> tuple[str, ...]:
+        if config.name in self._mcp_clients:
+            raise ValueError("duplicate MCP server")
+        if isinstance(config, RemoteMCPServer):
+            from .mcp_governance import MCPConnection
+
+            config.check_progressive()
+            connection = MCPConnection(
+                config,
+                run_id=self.run_id,
+                agent_id=None,
+                permit=lambda: self._mcp_clients.get(config.name) is connection.client,
+                emit=lambda event: None,
+            )
+            await connection.connect()
+            client = connection.client
+            try:
+                names = [tool.name for tool in connection.definitions]
+                if any(self.registry.has(name) for name in names):
+                    raise ValueError("duplicate remote MCP tool")
+                self._register_searchable_tools(connection.definitions)
+            except BaseException:
+                await connection.close()
+                raise
+        else:
+            if config.transport != "stdio":
+                raise ValueError("use an explicit RemoteMCPServer for remote MCP")
+            client = MCPClient(config)
+            await client.connect()
+            try:
+                names = await discover_and_register(client, config.name, self.registry)
+            except BaseException:
+                await client.disconnect()
+                raise
         searchable = frozenset(name for name in names if name not in self.catalog.core_tool_names)
         self.catalog = self.catalog.with_searchable(searchable)
         for name in names:
@@ -384,12 +411,14 @@ class AtlasToolRuntime:
         self.catalog.validate(self.registry)
         return tuple(sorted(searchable))
 
-    async def connect_mcp_servers(self, configs: Sequence[MCPServerConfig]) -> None:
+    async def connect_mcp_servers(
+        self, configs: Sequence[MCPServerConfig | RemoteMCPServer]
+    ) -> None:
         for config in configs:
             await self.add_mcp_server(config)
 
     async def close(self) -> None:
-        for client in self._mcp_clients.values():
+        for client in reversed(self._mcp_clients.values()):
             with contextlib.suppress(Exception):
                 await client.disconnect()
         self._mcp_clients.clear()

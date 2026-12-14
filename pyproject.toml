@@ -22,14 +22,14 @@ dependencies = [
 atlas = "atlasos.app.cli:app"
 
 [project.optional-dependencies]
-# Local stdio MCP tools without optional embedding/retrieval model dependencies.
-mcp = ["mcp>=1.10,<2"]
+# Local stdio and governed HTTPS via the SDK's injectable Streamable HTTP client.
+mcp = ["mcp>=1.30,<2"]
 # ContextPilot pulls a heavy scientific stack; install it only for the
 # context-optimization spikes and ablations.
 contextpilot = ["contextpilot==0.5.0"]
 # V2 M1: real MCP discovery plus SentenceTransformers/FAISS tool retrieval.
 tools = [
-    "mcp>=1.10,<2",
+    "mcp>=1.30,<2",
     "sentence-transformers>=3.0",
     "faiss-cpu>=1.8",
 ]
