@@ -20,6 +20,7 @@ from atlasos.planning.ir import (
     ValidatedNodeInfo,
 )
 from atlasos.planning.planner import Planner, PlannerConfig, PlannerResult
+from atlasos.planning.read_contract import ReadContract
 from atlasos.planning.validator import catalog_identity, validate_plan
 from atlasos.workers.catalog import WorkerCatalog
 
@@ -39,6 +40,7 @@ class PlanningRun:
         catalog: WorkerCatalog | None = None,
         approved_evidence_ids: Iterable[str] | None = None,
         json_reply_hint: bool = False,
+        read_contract: ReadContract | None = None,
     ) -> None:
         snapshot = explorer.snapshot
         if (
@@ -60,12 +62,17 @@ class PlanningRun:
         self._evidence = {key: evidence[key] for key in sorted(approved)}
         self._catalog = catalog or WorkerCatalog()
         self._json_reply_hint = json_reply_hint
+        self._read_contract = read_contract
         self._catalog_digest = catalog_identity(self._catalog)
         self._budget = RunBudgetState(limit_tokens=limit_tokens)
         self._proposal: PlannerResult | None = None
         self._planned = False
         self._frozen: FrozenExecutionPlan | None = None
         self._started = False
+
+    @property
+    def read_contract(self) -> ReadContract | None:
+        return self._read_contract
 
     def budget_snapshot(self) -> dict[str, Any]:
         """Expose accounting without exposing a replaceable budget object."""
@@ -95,7 +102,11 @@ class PlanningRun:
         planner = Planner(adapter=adapter, config=config, catalog=self._catalog)
         self._planned = True
         self._proposal = await planner.propose(
-            self._request, self._evidence, self._budget, governed_coding=_governed_coding
+            self._request,
+            self._evidence,
+            self._budget,
+            governed_coding=_governed_coding,
+            read_contract=self._read_contract,
         )
         return self._proposal
 
@@ -155,6 +166,12 @@ class PlanningRun:
                 "the Run already issued its plan", reason_code="PLAN_ALREADY_ISSUED"
             )
         self._check_budget()
+        if self._read_contract and (
+            host_tools is None or not self._read_contract.accepts(candidate)
+        ):
+            raise PlanCompilationError(
+                "remote read contract mismatch", reason_code="REMOTE_CONTRACT_INVALID"
+            )
         admitted, report = validate_plan(
             candidate,
             request=self._request,
@@ -170,6 +187,7 @@ class PlanningRun:
             evidence=self._evidence,
             repair_count=repair_count,
             _host_tools=host_tools,
+            _read_contract=self._read_contract,
             json_reply_hint=self._json_reply_hint,
             model=model,
             placement_policy=placement_policy,

@@ -88,6 +88,7 @@ from atlasos.planning.ir import (
     PlanError,
 )
 from atlasos.planning.json_handoff import JSONHandoff
+from atlasos.planning.read_receipts import ReadReceipts
 from atlasos.planning.session import PlanningRun
 from atlasos.planning.turns import WorkerTurns
 from atlasos.tools.conversation import CURRENT_TASK_ID, reset_current_task_id, set_current_task_id
@@ -786,18 +787,22 @@ class PlannedExecutionEngine(AtlasContextEngine):
         requests = self.worker_requests(node.node_id)
         bindings = self._bindings_by_producer.get(node.node_id)
         original_output = agent_result.output
-        if adapter_error is None and agent_result.success and bindings:
+        reads: ReadReceipts | None = getattr(self._graph_tools, "read_receipts", None)
+        if adapter_error is None and agent_result.success and (bindings or reads is not None):
             # Stage the complete set before making even one reference visible.
             terminal = requests[-1] if requests and requests[-1].settlement == "reported" else None
             try:
                 delivery = prepare_delivery(
                     node,
-                    bindings,
+                    bindings or (),
                     original_output,
                     stop_reason=terminal.stop_reason if terminal else None,
                     terminal_digest=terminal.terminal_digest if terminal else None,
                 )
+                if reads is not None:
+                    reads.verify(node.node_id, original_output)
             except DeliveryError as error:
+                delivery = None
                 delivery_issue = error.issue
                 adapter_error = (error.reason_code, str(error))
 
@@ -827,7 +832,7 @@ class PlannedExecutionEngine(AtlasContextEngine):
             ),
             context_evidence=self._context_evidence.get(node.node_id),
             first_adapter_request=self._first_adapter_requests.get(node.node_id),
-            output=original_output if delivery_issue else agent_result.output,
+            output=(original_output if delivery_issue and reads is None else agent_result.output),
             token_usage=_settled_worker_usage(requests),
         )
         return assignee, agent_result
@@ -991,6 +996,10 @@ class PlannedExecutionAdapter:
         adapter_factory: AdapterFactory,
         on_progress: Callable[[OrchestratorEvent], None] | None = None,
     ) -> PlannedExecutionResult:
+        if run.read_contract is not None:
+            raise PlanError(
+                "use run_remote_plan for contracted reads", reason_code="MCP_SCOPE_DENIED"
+            )
         if not callable(adapter_factory):
             raise PlanError(
                 "invalid Host execution configuration", reason_code="INVALID_EXECUTION_CONFIG"

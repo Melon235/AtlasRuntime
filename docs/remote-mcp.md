@@ -121,6 +121,34 @@ async def execute_reads(run, model, adapters, output: Path):
 
 需要独立 Main 的宿主可使用 `atlasos.tools.remote_scope.read_scope` 异步上下文管理器，将其 `registry`、`runtime.executor`、`runtime` 和 `security` 传给 `AtlasAgentRunner`，并由宿主绑定运行标识、工作节点和取消检查。已有的编码 CLI 和默认工作流不会自动开启此路径。
 
+### 固定一次读取并核验交付
+
+当任务要求逐字引用或无损汇总时，在创建 `PlanningRun` 时传入 `read_contract`。下面的配置要求文档节点从同一条记录复制标题和链接，汇总节点原样返回这一个对象。调用 `propose` 和 `run_remote_plan` 的方式保持不变。宿主仍须提供匹配的 `servers`，且每个读取节点只能获准一个只读工具。
+
+```python
+from atlasos.planning.read_contract import ReadContract, ReadRule
+
+lookup = ReadRule(
+    node="documents",
+    profile="research_worker",
+    tool="mcp_docs_lookup",
+    arguments_json='{"q":"release"}',
+    slot="document",
+    path=("results",),
+    fields=(("title", "title"), ("url", "contentUrl")),
+    url_field="url",
+    hosts=("docs.example.com",),
+    required_fields=("title", "url"),
+)
+contract = ReadContract((lookup,), "combine", "general_worker", unwrap_single=True)
+```
+
+- 工具名使用 `read_tools` 返回的实际名称。参数会写入对应 Worker 的冻结提示，只能放允许发送给模型的业务数据。凭据留在宿主连接配置中。
+- 规划器收到固定节点、角色和必需的 JSON 绑定。宿主在冻结前复核。每个读取节点只能在首轮提交一个参数完全一致的调用。正常返回后，下一轮只允许交付文本。漏读、重读、截断、遗漏或改写结果会阻止交付。
+- `path` 指定从工具 JSON 逐层读取的对象键。`fields` 按输出键、来源键配对，省略时复制整个非空对象。URL 必须与本次返回的指定字段完全相同，采用 HTTPS 和明确列出的主机。仅在服务使用具名文本行时，才设置 `url_line_label`。来源校验只能证明数据来自本次服务响应，无法保证文档内容真实。
+- 多个节点默认按输入槽汇总，`final_key` 可指定不同的输出键。最终节点即使没有下游依赖也会逐项比对已通过的对象。失败原因可查 `delivery_issue`。需要自由撰写摘要的任务可以省略 `read_contract`。
+- `run_remote_plan` 与 `read_scope` 默认每 20 秒通过同一会话发送协议 ping。它与工具调用串行，不调用同名业务工具。失败后阻止新的读取，关闭前回收后台任务。传入 `keepalive_interval=None` 可关闭保活。不会自动重放结果不明的请求。
+
 ## 安全边界
 
 - 未声明的工具和未明确授权的工具默认拒绝。只读工具必须同时声明 `ALLOW` 和 `side_effecting: false`。默认按有副作用处理，写操作使用 `REQUIRE_HUMAN`。系统不会依据远程服务自报的只读提示自动授权。实际服务行为仍需宿主核实，建议为只读工具配只读凭据。
@@ -151,3 +179,9 @@ async def execute_reads(run, model, adapters, output: Path):
 本次用户要求验证异机服务、节点交付和安全校验，授权范围为 Cloud 中的可选实现和验证。既有工作流目录无法让每个 PlanDAG 节点单独持有授权，一些 Cloud 网络只允许代理出口。保持原有入口并仅部署在能直连的环境是可行的备选方案，但无法覆盖这两种使用条件。
 
 保留默认直连。只在匿名读场景允许显式受管出口，代价是依赖网关的解析及出口策略。新增 Python 宿主组合入口，沿用现有冻结、执行、预算和交付机制。每个获准节点独立建连，增加了握手开销。验证包括默认模式回归、代理策略、真实 SDK、身份隔离、工具错误、下游阻断和连接释放。回退时删除代理配置并停用 `run_remote_plan`，原工作流、Workbench 和历史记录维持原样。本设计尚未获准默认发布。
+
+### 2026-12-16 只读任务的交付校验 · PROPOSED
+
+上轮验收中，长思考超过 45 秒会使空闲会话失效。仅做 JSON 结构检查也无法区分真实回执和两个节点一致编造的链接。依据项目负责人在本轮对四项修复的授权，只在宿主显式选择的只读任务中引入单次读取契约、SDK 保活和发布前校验。保留普通工作流、原始模型历史、已有授权、计费及冻结评分规则。仅加强提示的方案无法阻止重复调用或伪造来源。
+
+代价是保活请求和更严格的失败条件。通过离线 SDK、规划器、并发读取和交付测试检查实际触发、错误路径与关闭。撤掉读取契约和保活配置可回退。此记录不授予公开发布、付费调用或覆盖原验收证据的权限。

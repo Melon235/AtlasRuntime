@@ -30,6 +30,7 @@ from atlasos.planning.ir import (
     ValidatedNodeInfo,
 )
 from atlasos.planning.json_handoff import JSONHandoff
+from atlasos.planning.read_receipts import ReadReceipts, ReadTurns
 from atlasos.planning.session import PlanningRun
 from atlasos.planning.turns import WorkerTurns
 from atlasos.remote_mcp import RemoteMCPServer
@@ -51,10 +52,21 @@ class RemotePlanResult:
 class RemoteGraphTools:
     """One scoped registry per node; the scheduler and publication gate remain unchanged."""
 
-    def __init__(self, plan: FrozenExecutionPlan, run: PlanningRun, root: Path, timeout: float):
+    def __init__(
+        self,
+        plan: FrozenExecutionPlan,
+        run: PlanningRun,
+        root: Path,
+        timeout: float,
+        keepalive_interval: float | None = 20,
+    ):
         self.plan = plan
         self.root = root
         self.worker_timeout = timeout
+        self.keepalive_interval = keepalive_interval
+        self.read_receipts = (
+            ReadReceipts(plan.run_id, run.read_contract) if run.read_contract else None
+        )
         self.active: set[str] = set()
         self.scopes: dict[str, ReadScope] = {}
         self.lifecycle: list[str] = []
@@ -74,7 +86,9 @@ class RemoteGraphTools:
             tool_allowlist=frozenset(),
         )
         self.turns = {
-            n.node_id: WorkerTurns(n.max_turns, closeout=False, ready=lambda: False, handoff=None)
+            n.node_id: ReadTurns(n.max_turns, n.node_id, self.read_receipts)
+            if self.read_receipts
+            else WorkerTurns(n.max_turns, closeout=False, ready=lambda: False, handoff=None)
             for n in plan.nodes
         }
 
@@ -105,6 +119,8 @@ class RemoteGraphTools:
                 run_dir=self.root,
                 scopes=node.granted_capabilities,
                 recorder=self.recorder,
+                receipts=self.read_receipts,
+                keepalive_interval=self.keepalive_interval,
                 permit=lambda: (
                     not self.closed and key in self.active and CURRENT_TASK_ID.get() == key
                 ),
@@ -165,11 +181,20 @@ async def run_remote_plan(
     adapter_factory: AdapterFactory,
     candidate: RawPlanCandidate | None = None,
     worker_timeout: float = 120,
+    keepalive_interval: float | None = 20,
 ) -> RemotePlanResult:
     """Execute an issued proposal or a static graph with explicit, read-only Host grants."""
     if not servers or not 0 < worker_timeout <= 1800 or not callable(adapter_factory):
         raise ValueError("invalid remote plan configuration")
     grants = {key: RemoteMCPServer.model_validate(val) for key, val in servers.items()}
+    contract = run.read_contract
+    if contract is not None and (
+        grants.keys() != contract.nodes.keys()
+        or any(
+            read_tools(grants[r.node], f"{r.profile}:{r.node}") != (r.tool,) for r in contract.rules
+        )
+    ):
+        raise PlanError("read grant mismatch", reason_code="MCP_SCOPE_DENIED")
 
     def resolve(info: ValidatedNodeInfo) -> tuple[str, ...]:
         node = info.node
@@ -198,7 +223,7 @@ async def run_remote_plan(
     await asyncio.to_thread(run_dir.mkdir, mode=0o700, parents=True, exist_ok=False)
     budget = await run._admit_execution(plan)
     try:
-        graph = RemoteGraphTools(plan, run, run_dir, worker_timeout)
+        graph = RemoteGraphTools(plan, run, run_dir, worker_timeout, keepalive_interval)
         async with AsyncExitStack() as stack:
             for node in plan.nodes:
                 await graph.attach(stack, node, grants.get(node.node_id))

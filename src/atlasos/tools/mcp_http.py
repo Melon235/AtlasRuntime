@@ -289,6 +289,14 @@ class RemoteClient(MCPClient):
         self._tools = available
         return list(available)
 
+    async def send_ping(self) -> None:
+        """Send an MCP protocol ping through the already admitted SDK session."""
+        session = self._session
+        if session is None:
+            raise RuntimeError("remote MCP unavailable")
+        async with asyncio.timeout(self.server.timeout):
+            await session.send_ping()
+
     async def call_tool(self, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if not self._session or tool_name not in {t.name for t in self._tools}:
             raise ValueError("remote MCP tool not admitted")

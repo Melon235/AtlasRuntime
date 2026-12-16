@@ -6,7 +6,7 @@ import ssl
 
 import httpx
 import pytest
-from anycode.types import AgentInfo, ExecutionContext, TextBlock, ToolUseContext
+from anycode.types import AgentInfo, ExecutionContext, TextBlock, ToolUseBlock, ToolUseContext
 
 from atlasos.planning import PlanningRun
 from atlasos.planning.ir import PlanError
@@ -247,3 +247,162 @@ async def test_plan_uses_authorized_tool_and_delivery_gate(wire, tmp_path, case)
         )
         assert graph.execution.nodes["final"].reason_code == "BLOCKED_DEPENDENCY"
         assert not workers["final"].observed
+
+
+def contracted(tmp_path, *, auto=False):
+    from atlasos.planning.ir import ContextContract
+    from atlasos.planning.read_contract import ReadContract, ReadRule
+
+    request, explorer = _host(tmp_path)
+    rule = ReadRule(
+        node="compute",
+        profile="research_worker",
+        tool="mcp_docs_lookup",
+        arguments_json='{"q":"exact query"}',
+        slot="private_slot",
+        fields=(("url", "contentUrl"),),
+        url_field="url",
+        hosts=("docs.example.test",),
+        url_line_label="ContentUrl",
+        required_fields=("url",),
+    )
+    policy = ReadContract((rule,), "final", "research_worker", unwrap_single=True)
+    run = PlanningRun(request, explorer=explorer, limit_tokens=100_000, read_contract=policy)
+    raw = _proposal(
+        (), whole=True, as_json=True, contract=ContextContract(required_fields=("url",))
+    )
+    return {
+        "run": run,
+        "run_dir": tmp_path / "run",
+        "model": "offline",
+        "candidate": None if auto else raw,
+        "servers": {"compute": profile(tools=[READ], allowed_agents=[READER])},
+    }, raw
+
+
+@pytest.mark.parametrize("change", ["valid", "port", "rename", "no_contract", "extra_edge"])
+async def test_automatic_mcp_proposal_is_scoped(wire, tmp_path, change):
+    import json
+
+    from jsonschema import Draft202012Validator
+
+    from atlasos.planning.planner import PlannerConfig
+
+    kwargs, raw = contracted(tmp_path, auto=True)
+    data = raw.model_dump(mode="json", exclude_unset=True, exclude_none=True)
+    data["context_bindings"][0]["required"] = True
+    if change == "port":
+        data["context_bindings"][0]["output_port"] = "result"
+    if change == "rename":
+        data["nodes"][0]["node_id"] = "renamed"
+    if change == "no_contract":
+        data["context_bindings"][0].pop("contract")
+    if change == "extra_edge":
+        data["execution_edges"].append({"source_node": "final", "target_node": "compute"})
+
+    class Capture(ScriptedWorker):
+        async def chat(self, messages, options, *, response_format=None):
+            assert response_format is not None
+            self.schema = response_format["json_schema"]["schema"]
+            return await super().chat(messages, options)
+
+    adapter = Capture([TextBlock(text=json.dumps(data))], [])
+    proposal = await kwargs["run"].propose(
+        adapter=adapter, config=PlannerConfig(model="offline", max_tokens=4096)
+    )
+    assert len(adapter.observed) == 1
+    prompt = str(adapter.observed[0][0])
+    assert "Workers have no callable tools" not in prompt
+    assert "mcp_docs_lookup" in prompt
+    Draft202012Validator.check_schema(adapter.schema)
+    valid = change == "valid"
+    assert Draft202012Validator(adapter.schema).is_valid(data) is valid
+    assert proposal.success is valid
+    assert not wire.calls
+    if valid:
+        wire.reply = "ContentUrl: https://docs.example.test/article"
+        output = TextBlock(text='{"url":"https://docs.example.test/article"}')
+        readers = {
+            "compute": ScriptedWorker([call("mcp_docs_lookup", q="exact query"), output], []),
+            "final": ScriptedWorker([output], []),
+        }
+        graph = await run_remote_plan(**kwargs, adapter_factory=readers.__getitem__)
+        assert graph.execution.status == "succeeded"
+        assert graph.execution.final_output == output.text
+        assert len(wire.calls) == 1
+        first, second = readers["compute"].observed
+        assert "exact query" in (first[1].system_prompt or "")
+        assert not second[1].tools
+        assert "exact query" not in (readers["final"].observed[0][1].system_prompt or "")
+
+
+@pytest.mark.parametrize(
+    "case,dispatches",
+    [
+        ("skip", 0),
+        ("args", 0),
+        ("duplicate", 1),
+        ("invented", 1),
+        ("bad_final", 1),
+        ("dropped", 1),
+        ("label", 1),
+        ("success", 1),
+    ],
+)
+async def test_attested_delivery_before_publication(wire, tmp_path, case, dispatches):
+    kwargs, _ = contracted(tmp_path)
+    wire.reply = '[{"contentUrl":"https://docs.example.test/item?version=1"}]'
+    if case == "label":
+        wire.reply = "Snippet: https://docs.example.test/guess\nContentUrl: https://docs.example.test/item?version=1"
+    good = TextBlock(text='{"url":"https://docs.example.test/item?version=1"}')
+    guessed = TextBlock(text='{"url":"https://docs.example.test/guess"}')
+    query = "wrong" if case == "args" else "exact query"
+    action = call("mcp_docs_lookup", q=query)
+    script: list[TextBlock | ToolUseBlock] = [] if case == "skip" else [action]
+    if case == "duplicate":
+        script.append(action)
+    script.append(guessed if case in ("invented", "label") else good)
+    final = guessed if case in ("invented", "label", "bad_final") else good
+    if case == "dropped":
+        final = TextBlock(text="{}")
+    readers = {"compute": ScriptedWorker(script, []), "final": ScriptedWorker([final], [])}
+    graph = await run_remote_plan(**kwargs, adapter_factory=readers.__getitem__)
+    assert len(wire.calls) == dispatches
+    result = graph.execution
+    if case == "success":
+        assert result.status == "succeeded"
+        assert result.final_output == good.text
+    else:
+        assert result.status != "succeeded"
+        assert not result.final_output
+        if case in ("bad_final", "dropped"):
+            assert result.nodes["final"].delivery_issue == "mcp_merge_mismatch"
+        else:
+            assert not readers["final"].observed
+            assert result.nodes["final"].reason_code == "BLOCKED_DEPENDENCY"
+            assert not result.nodes["compute"].published_ports
+            assert guessed.text != result.nodes["compute"].output
+
+
+async def test_sdk_ping_uses_protocol_and_stops_on_scope_exit(wire, tmp_path):
+    import asyncio
+
+    from atlasos.tools.remote_scope import read_scope
+
+    async with read_scope(
+        profile(tools=[READ]),
+        run_id="test",
+        agent_id="main",
+        node_id="main",
+        run_dir=tmp_path,
+        scopes=("general",),
+        permit=lambda: True,
+        keepalive_interval=0.025,
+    ) as scope:
+        await asyncio.wait_for(wire.ping_pair.wait(), 2)
+        assert not wire.calls
+        assert [e["kind"] for e in scope.events] == ["mcp_ready"]
+    count = len(wire.methods)
+    await asyncio.sleep(0.06)
+    assert len(wire.methods) == count
+    assert scope.events[-1]["kind"] == "mcp_closed"

@@ -7,20 +7,24 @@ action policy, ToolExecutor and ledger. No shell, workspace or write opt-ins.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from anycode.types import ToolSecurityPolicy
+from anycode.types import ToolDefinition, ToolSecurityPolicy
 
 from atlasos.actions import DEFAULT_MAPPINGS, ActionCatalog, ActionMapping, ActionPolicy, ActionRule
 from atlasos.ledger import SQLiteActionLedgerStore
 from atlasos.remote_mcp import RemoteMCPServer
 from atlasos.tools.mcp_governance import MCPConnection
+from atlasos.tools.read_pulse import keep_read_session, wrap_read
 from atlasos.tools.registry import ProviderSafeToolRegistry, provider_tool_name
 from atlasos.tools.runtime import AtlasToolRuntime
 from atlasos.trajectory.recorder import TrajectoryRecorder
+
+if TYPE_CHECKING:
+    from atlasos.planning.read_receipts import ReadReceipts
 
 
 def read_tools(server: RemoteMCPServer, agent: str) -> tuple[str, ...]:
@@ -62,14 +66,24 @@ async def read_scope(
     scopes: tuple[str, ...],
     permit: Callable[[], bool],
     recorder: TrajectoryRecorder | None = None,
+    receipts: ReadReceipts | None = None,
+    keepalive_interval: float | None = 20,
 ) -> AsyncIterator[ReadScope]:
     names = read_tools(server, agent_id) if server else ()
+    if receipts is not None:
+        rule = receipts.rules.get(node_id)
+        if receipts.run_id != run_id or names != ((rule.tool,) if rule else ()):
+            raise ValueError("read scope differs from the Host contract")
     events: list[dict[str, Any]] = []
     conn = None
     runtime = None
     registry = ProviderSafeToolRegistry()
+    heartbeats = AsyncExitStack()
+    tools: tuple[ToolDefinition, ...] = ()
     try:
         if server:
+            from atlasos.tools.mcp_http import RemoteClient
+
             conn = MCPConnection(
                 server,
                 run_id=run_id,
@@ -81,12 +95,17 @@ async def read_scope(
             await conn.connect()
             if tuple(sorted(t.name for t in conn.definitions)) != names:
                 raise ValueError("remote tool inventory differs from the Host grant")
-            for tool in conn.definitions:
+            assert isinstance(conn.client, RemoteClient)
+            pulse = await heartbeats.enter_async_context(
+                keep_read_session(conn.client.send_ping, interval=keepalive_interval)
+            )
+            tools = tuple(wrap_read(t, pulse, node_id, receipts) for t in conn.definitions)
+            for tool in tools:
                 registry.register(tool)
         mapped = tuple(ActionMapping(name, name, "tool", frozenset(scopes)) for name in names)
         runtime = AtlasToolRuntime(
             run_id,
-            external_tools=conn.definitions if conn else (),
+            external_tools=tools,
             action_policy=ActionPolicy(
                 name="mcp-reads",
                 default="DENY",
@@ -111,5 +130,8 @@ async def read_scope(
             if runtime:
                 await runtime.close()
         finally:
-            if conn:
-                await conn.close()
+            try:
+                await heartbeats.aclose()
+            finally:
+                if conn:
+                    await conn.close()

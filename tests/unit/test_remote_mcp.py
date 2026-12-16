@@ -139,6 +139,7 @@ class Wire:
     def __init__(self):
         self.calls = []
         self.methods = []
+        self.ping_pair = asyncio.Event()
         self.address = IP
         self.schema: dict[str, Any] = {
             "type": "object",
@@ -168,6 +169,10 @@ class Wire:
             }
         elif method == "notifications/initialized":
             return httpx.Response(202, stream=httpx.ByteStream(b""))
+        elif method == "ping":
+            if self.methods.count("ping") == 2:
+                self.ping_pair.set()
+            data = {}
         elif method == "tools/list":
             data = {
                 "tools": [

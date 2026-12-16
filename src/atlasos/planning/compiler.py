@@ -31,6 +31,7 @@ from atlasos.planning.ir import (
     canonical_json_bytes,
     json_task_producers,
 )
+from atlasos.planning.read_contract import ReadContract
 from atlasos.planning.validator import catalog_identity, validate_plan
 from atlasos.workers.catalog import WorkerCatalog
 from atlasos.workers.models import WorkerProfile
@@ -155,6 +156,7 @@ class PlanCompiler:
         enable_profile_tools: bool = False,
         json_reply_hint: bool = False,
         _host_tools: Callable[[ValidatedNodeInfo], tuple[str, ...]] | None = None,
+        _read_contract: ReadContract | None = None,
     ) -> FrozenExecutionPlan:
         if validated.request != request:
             raise PlanCompilationError(
@@ -226,6 +228,10 @@ class PlanCompiler:
                 ),
             )
             system_prompt += _delivery_requirements(admitted.context_bindings, node.node_id)
+            if _read_contract is not None:
+                system_prompt += "\nHOST REMOTE READ CONTRACT\n" + _read_contract.instruction(
+                    node.node_id
+                )
             nodes.append(
                 FrozenPlanNode(
                     node_id=node.node_id,

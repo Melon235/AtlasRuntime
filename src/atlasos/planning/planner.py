@@ -29,6 +29,7 @@ from atlasos.planning.ir import (
     RawPlanCandidate,
     canonical_sha256,
 )
+from atlasos.planning.read_contract import ReadContract
 from atlasos.planning.strict_json import DuplicateJSONKey, StrictJSONError, strict_json_loads
 from atlasos.planning.validator import EVIDENCE_BINDING_TYPES, SUPPORTED_OUTPUT_TYPES
 from atlasos.workers.catalog import WorkerCatalog
@@ -256,6 +257,20 @@ def _projection_instructions(projection: dict[str, Any]) -> str:
         "Use read_only with no paths for reasoning from supplied data. Never invent paths. "
         "A null path list means no extra allowlist; pinned snapshot and Host rules still apply."
     )
+    if projection["execution"] == "remote_reads":
+        return (
+            "The Planner cannot call tools. The Host supplies each listed reader with "
+            "one exact remote read and its immutable arguments. No files or additional tools. "
+            "Use exactly the remote_nodes and final_node IDs, roles and context_bindings "
+            "shown below. Create one read_only node per listed reader and one final read_only "
+            "reducer. Use empty path and output_ports lists. Leave output_protocol unset. "
+            "Each reader returns one JSON object. For task_output set producer_node, "
+            "expected_type=json, required=true and omit output_port and evidence_id. "
+            "The final node uses no tools. Respect final_shape. Use distinct titles. "
+            "Copy each requested contract.required_fields exactly. Preserve the objective "
+            "and query text. Never invent evidence handles or change read parameters. "
+            "Remote task metadata belongs in the projection only, never in the Plan IR."
+        )
     if projection["execution"] == "no_tools_workflow":
         return common + " Workflow Workers have no callable tools; do not plan file operations."
     return common + (
@@ -284,7 +299,11 @@ def _format_planner_user_prompt(
         profile_lines += [
             "",
             _projection_instructions(projection),
-            "Use only output_port_types listed by the Host. " + _binding_instructions(),
+            (
+                "Use only Host-specified JSON task_output bindings, exactly as listed."
+                if projection["execution"] == "remote_reads"
+                else "Use only output_port_types listed by the Host. " + _binding_instructions()
+            ),
             "Host Policy Projection: " + json.dumps(projection, sort_keys=True),
         ]
 
@@ -367,10 +386,15 @@ class Planner:
         budget_state: RunBudgetState,
         *,
         governed_coding: bool = False,
+        read_contract: ReadContract | None = None,
     ) -> PlannerResult:
         """Generate an untrusted candidate from a versioned, Host-owned policy projection."""
         projection = _policy_projection(request, self._catalog, governed_coding=governed_coding)
-        result = await self._propose(request, evidence, budget_state, projection)
+        if read_contract is not None:
+            if governed_coding:
+                raise PlannerConfigurationError("remote reads cannot enable coding")
+            read_contract.project(projection)
+        result = await self._propose(request, evidence, budget_state, projection, read_contract)
         return replace(
             result,
             policy_projection_version=projection["version"],
@@ -383,6 +407,7 @@ class Planner:
         evidence: dict[str, EvidenceRef],
         budget_state: RunBudgetState,
         projection: dict[str, Any],
+        read_contract: ReadContract | None = None,
     ) -> PlannerResult:
 
         policy = request.host_policy_snapshot
@@ -437,6 +462,8 @@ class Planner:
                     sort_keys=True,
                 )
             )
+            if read_contract is not None:
+                read_contract.narrow(response_format["json_schema"]["schema"])
         messages: list[LLMMessage] = [
             LLMMessage(role="user", content=[TextBlock(text=base_prompt)])
         ]
@@ -652,6 +679,13 @@ class Planner:
                 ),
             )
 
+            if candidate is not None and read_contract and not read_contract.accepts(candidate):
+                candidate = None
+                error_code = "SCHEMA_INVALID"
+                error_detail = (
+                    "Keep the exact Host node IDs, profile aliases and required JSON "
+                    "task_output bindings. Omit output_port and evidence_id."
+                )
             if candidate is not None:
                 attempts.append(
                     PlannerAttemptRecord(
