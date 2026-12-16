@@ -11,7 +11,7 @@
       "description": "Search public Microsoft Learn documentation",
       "side_effecting": false,
       "decision": "ALLOW",
-      "schema_sha256": "0ba81bee28db54ede813ea4f4969ce8a144c1393dbd5c0b0f76efc8aa2b29f84"
+      "schema_sha256": "b1d7589b4a6d00139f51ad373b19ce472452ff5a5f36fffa3af2217656600cc8"
     }
   ],
   "egress": "managed_proxy",
